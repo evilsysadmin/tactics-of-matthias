@@ -44,6 +44,7 @@ export function mountTacticsAppShell({
   let disposed = false;
   let host = null;
   let state = 'idle';
+  let startInFlight = null;
 
   const status = ({ kind, error = null, runStatus = null }) => {
     if (disposed) return;
@@ -96,13 +97,23 @@ export function mountTacticsAppShell({
     }
   }
 
-  const start = async () => {
-    if (disposed) throw new Error('Tactics app is disposed');
+  const start = () => {
+    if (disposed) return Promise.reject(new Error('Tactics app is disposed'));
     if (!host) {
       status({ kind: 'unavailable' });
-      return false;
+      return Promise.resolve(false);
     }
-    return host.start();
+    // Retrying while a previous bootstrap is still verifying identity can
+    // otherwise make the host abort its own authorized request. Reuse that
+    // exact attempt; a later deliberate retry begins only after it settles.
+    if (startInFlight) return startInFlight;
+    const attempt = Promise.resolve().then(() => host.start());
+    startInFlight = attempt;
+    attempt.then(
+      () => { if (startInFlight === attempt) startInFlight = null; },
+      () => { if (startInFlight === attempt) startInFlight = null; },
+    );
+    return attempt;
   };
   const retryClick = () => { void start(); };
   retry.addEventListener('click', retryClick);
