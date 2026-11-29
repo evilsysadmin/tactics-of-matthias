@@ -83,6 +83,36 @@ test('authorized loader mounts only through host; loading, ready and errors are 
   assert.equal(root.children.length, 0);
 });
 
+test('overlapping shell starts share one authorized bootstrap instead of aborting it', async () => {
+  const { root } = createDocument();
+  let starts = 0;
+  let resolveStart;
+  const app = mountTacticsAppShell({
+    root, loadAuthorizedWorld: async () => ({}), commitTransition: async () => true,
+    ports: { hydrateState: () => ({}), projectScene: () => ({}), actionPorts: {} },
+    hostFactory() {
+      return {
+        start() {
+          starts++;
+          if (starts > 1) return Promise.resolve(true);
+          return new Promise(resolve => { resolveStart = resolve; });
+        },
+        dispose() {},
+      };
+    },
+  });
+  const first = app.start();
+  const second = app.start();
+  assert.equal(first, second);
+  await Promise.resolve();
+  assert.equal(starts, 1);
+  resolveStart(true);
+  assert.equal(await first, true);
+  assert.equal(await app.start(), true);
+  assert.equal(starts, 2);
+  app.dispose();
+});
+
 test('disposing an outdated shell does not erase a newer mount or accept late callbacks', async () => {
   const { root } = createDocument();
   let update;
