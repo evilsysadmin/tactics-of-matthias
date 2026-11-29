@@ -115,7 +115,9 @@ export function mountTacticsAppShell({
     );
     return attempt;
   };
-  const retryClick = () => { void start(); };
+  const retryClick = () => {
+    void start().catch(error => status({ kind: 'error', error }));
+  };
   retry.addEventListener('click', retryClick);
   status({ kind: host ? 'idle' : 'unavailable' });
 

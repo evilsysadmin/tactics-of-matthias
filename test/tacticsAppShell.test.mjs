@@ -113,6 +113,30 @@ test('overlapping shell starts share one authorized bootstrap instead of abortin
   app.dispose();
 });
 
+test('retry absorbs unexpected host rejections into the safe shell error state', async () => {
+  const { root } = createDocument();
+  let report;
+  const app = mountTacticsAppShell({
+    root, loadAuthorizedWorld: async () => ({}), commitTransition: async () => true,
+    ports: { hydrateState: () => ({}), projectScene: () => ({}), actionPorts: {} },
+    hostFactory({ onStatus }) {
+      report = onStatus;
+      return {
+        start: async () => { throw { status: 403, message: 'SECRET_TOKEN=abc' }; },
+        dispose() {},
+      };
+    },
+  });
+  report({ kind: 'error', error: { status: 500 } });
+  find(root, 'tactics-app__retry').click();
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(app.state, 'error');
+  const description = find(root, 'tactics-app__status-description').textContent;
+  assert.match(description, /autorizada/i);
+  assert.doesNotMatch(description, /SECRET_TOKEN/);
+  app.dispose();
+});
+
 test('disposing an outdated shell does not erase a newer mount or accept late callbacks', async () => {
   const { root } = createDocument();
   let update;
