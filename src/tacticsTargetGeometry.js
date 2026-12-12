@@ -3,6 +3,9 @@
 export function tacticsAttackDistance(origin, position, profile) {
   const dx = Math.abs(position.x - origin.x);
   const dy = Math.abs(position.y - origin.y);
+  // An attack must name another cell. Returning zero here used to let the
+  // orthogonal and line patterns describe the actor's own square as a target.
+  if (dx === 0 && dy === 0) return null;
   if (profile.attackPattern === 'adjacent') return dx + dy === 1 ? 1 : null;
   if (profile.attackPattern === 'orthogonal') {
     if (dx !== 0 && dy !== 0) return null;
