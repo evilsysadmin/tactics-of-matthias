@@ -11,12 +11,13 @@ test('adjacent, orthogonal, diagonal and ranged tactical patterns remain distinc
   assert.equal(dist(5, 3, 'adjacent'), null);
   assert.equal(dist(3, 5, 'orthogonal'), 2);
   assert.equal(dist(4, 4, 'orthogonal'), null);
-  assert.equal(dist(3, 3, 'orthogonal'), 0);
+  assert.equal(dist(3, 3, 'orthogonal'), null);
   assert.equal(dist(5, 5, 'diagonal'), 2);
   assert.equal(dist(3, 3, 'diagonal'), null);
   assert.equal(dist(6, 5, 'diagonal'), null);
   assert.equal(dist(3, 6, 'line'), 3);
   assert.equal(dist(5, 5, 'line'), 2);
+  assert.equal(dist(3, 3, 'line'), null);
   assert.equal(dist(6, 5, 'line'), null);
   assert.equal(dist(4, 3, 'not-a-class'), null);
 });
