@@ -3,6 +3,7 @@ import { tacticsReadOnlyTerminal } from '../tacticsSession.js';
 
 const RUN_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const MAX_RESPONSE_BYTES = 1024 * 1024;
+const utf8Bytes = text => new TextEncoder().encode(text).byteLength;
 
 export class TacticsApiError extends Error {
   constructor(code, status = null) {
@@ -116,7 +117,10 @@ export function createTacticsRunApi({
     let text;
     try { text = await response.text(); }
     catch { throw new TacticsApiError('invalid-response'); }
-    if (text.length > MAX_RESPONSE_BYTES) throw new TacticsApiError('invalid-response');
+    // The transport boundary is expressed in bytes. String.length counts
+    // UTF-16 code units, which let a Unicode response exceed the advertised
+    // cap before parsing.
+    if (utf8Bytes(text) > MAX_RESPONSE_BYTES) throw new TacticsApiError('invalid-response');
     let result;
     try { result = JSON.parse(text); }
     catch { throw new TacticsApiError('invalid-response'); }
