@@ -125,6 +125,22 @@ test('HTTP errors do not leak response content or access token', async () => {
   });
 });
 
+test('response limit counts UTF-8 bytes before parsing', async () => {
+  const oversizedUnicode = '€'.repeat(Math.ceil((1024 * 1024 + 1) / 3));
+  const guarded = createTacticsRunApi({
+    baseURL: 'https://api-tactics.example.test/',
+    approvedOrigin: 'https://api-tactics.example.test',
+    runId: 'run-1', getAccessToken: async () => 'signed-tactics-token',
+    fetchImpl: async () => ({
+      ok: true, status: 200,
+      headers: { get(name) { return name === 'content-type' ? 'application/json' : null; } },
+      text: async () => oversizedUnicode,
+    }),
+  });
+  await assert.rejects(guarded.loadAuthorizedWorld(), error =>
+    error instanceof TacticsApiError && error.code === 'invalid-response');
+});
+
 test('invalid action or mismatched run never causes network traffic', async () => {
   const { api, requests } = fixture();
   await assert.rejects(api.commitTransition({
