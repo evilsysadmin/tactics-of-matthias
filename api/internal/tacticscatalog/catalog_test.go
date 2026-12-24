@@ -148,3 +148,33 @@ func TestPrivateCampaignStartRequiresExactAuthoredMap(t *testing.T){
   if _,err:=builder.Start(context.Background(),"alice","run-a");err==nil{t.Fatal("invalid seed accepted")}
  }
 }
+
+func TestBasicCombatRequiresExplicitSupportedManifest(t *testing.T){
+ dir:=t.TempDir();catalog,err:=NewDirectory(dir);if err!=nil{t.Fatal(err)};defer catalog.Close()
+ if _,err:=catalog.LoadBasicCombat(context.Background(),"crypt");err==nil{t.Fatal("missing rules defaulted")}
+ const data=`{"schemaVersion":1,"mapId":"crypt","mapRevision":1,"objective":"defeat-all","rewardPolicy":"none","party":{"matthias":{"agility":10,"damageReduction":0}},"enemies":{"a":{"agility":2,"retaliation":1,"movement":"hold","reach":1,"engageRange":2,"requiresLineOfSight":true}}}`
+ path:=filepath.Join(dir,"crypt.combat.json")
+ if err:=os.WriteFile(path,[]byte(data),0600);err!=nil{t.Fatal(err)}
+ rules,err:=catalog.LoadBasicCombat(context.Background(),"crypt")
+ if err!=nil||rules.Objective!=tacticsengine.BasicObjective||rules.Enemies["a"].Retaliation!=1{t.Fatal("supported rules unavailable")}
+ for _,bad:=range []string{strings.Replace(data,`"rewardPolicy":"none"`,`"rewardPolicy":"legacy"`,1),
+  strings.Replace(data,`"retaliation":1,`,`"retaliation":1,"multiStrike":2,`,1)} {
+  if err:=os.WriteFile(path,[]byte(bad),0600);err!=nil{t.Fatal(err)}
+  if _,err:=catalog.LoadBasicCombat(context.Background(),"crypt");err==nil{t.Fatal("unsupported content accepted")}
+ }
+}
+
+func TestBasicCampaignCannotStartWithoutAdmittedRules(t *testing.T){
+ dir:=t.TempDir()
+ const mapData=`{"schemaVersion":1,"mapId":"crypt","mapRevision":1,"grid":["#####","#...#","#...#","#####"],"traps":[]}`
+ const start=`{"schemaVersion":1,"mapId":"crypt","mapRevision":1,"title":"Test-only","state":{"version":1,"objective":"defeat-all","mapId":"crypt","x":1,"y":1,"phase":"explore","party":[{"id":"matthias","hp":4}],"enemies":[{"id":"a","hp":2,"cell":{"x":3,"y":2}}]}}`
+ const combat=`{"schemaVersion":1,"mapId":"crypt","mapRevision":1,"objective":"defeat-all","rewardPolicy":"none","party":{"matthias":{"agility":10,"damageReduction":0}},"enemies":{"a":{"agility":2,"retaliation":1,"movement":"hold","reach":1,"engageRange":2,"requiresLineOfSight":true}}}`
+ for path,content:=range map[string]string{"crypt.json":mapData,"campaign-start.json":start}{
+  if err:=os.WriteFile(filepath.Join(dir,path),[]byte(content),0600);err!=nil{t.Fatal(err)}
+ }
+ catalog,err:=NewDirectory(dir);if err!=nil{t.Fatal(err)};defer catalog.Close()
+ builder,err:=tacticsengine.NewCampaignStarter(catalog);if err!=nil{t.Fatal(err)}
+ if _,err:=builder.Start(context.Background(),"alice","run-a");err==nil{t.Fatal("created incomplete basic campaign")}
+ if err:=os.WriteFile(filepath.Join(dir,"crypt.combat.json"),[]byte(combat),0600);err!=nil{t.Fatal(err)}
+ if _,err:=builder.Start(context.Background(),"alice","run-a");err!=nil{t.Fatal(err)}
+}
