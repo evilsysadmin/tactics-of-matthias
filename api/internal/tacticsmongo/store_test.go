@@ -115,3 +115,23 @@ func TestInvalidWritesAndForeignDatabases(t *testing.T){
   if ok || err==nil{t.Fatalf("invalid write accepted %v %v",ok,err)}
  }
 }
+
+func TestInsertNewNeverOverwritesCheckpoint(t *testing.T){
+ store,_,id:=dbFixture(t)
+ run:=tacticsapi.Run{ID:id,Owner:"alice-uuid",MapID:"crypt",Status:"active",
+ Map:tacticsapi.Map{ID:"crypt",Version:1,Grid:[]string{"####","#..#","####"}},State:json.RawMessage(`{"x":1,"y":1}`)}
+ var wg sync.WaitGroup;var mu sync.Mutex;created:=0
+ for i:=0;i<12;i++{wg.Add(1);go func(){defer wg.Done()
+  ok,err:=store.InsertNew(context.Background(),run.Owner,run)
+  if err!=nil{t.Error(err);return}
+  if ok{mu.Lock();created++;mu.Unlock()}
+ }()}
+ wg.Wait()
+ if created!=1{t.Fatalf("expected one insert, got %d",created)}
+ next:=run;next.WorldVersion=1;next.State=json.RawMessage(`{"x":2,"y":1}`)
+ if ok,err:=store.CompareAndSwap(context.Background(),run.Owner,id,0,next);err!=nil||!ok{t.Fatal("checkpoint failed")}
+ if ok,err:=store.InsertNew(context.Background(),run.Owner,run);err!=nil||ok{t.Fatal("duplicate insert overwrote run")}
+ got,found,err:=store.Load(context.Background(),run.Owner,id)
+ if err!=nil||!found||got.WorldVersion!=1||string(got.State)!=string(next.State){t.Fatal("checkpoint lost")}
+ if ok,err:=store.InsertNew(context.Background(),"different-owner",run);ok||err==nil{t.Fatal("wrong owner accepted")}
+}

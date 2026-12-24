@@ -14,6 +14,7 @@ import (
 )
 
 var ErrIllegalAction = errors.New("illegal tactics action")
+var ErrCampaignUnavailable = errors.New("real campaign starter required")
 
 type Authenticator interface {
     // Authenticate verifies a valid, unexpired token for the TACTICS audience
@@ -62,6 +63,8 @@ type Handler struct {
     auth Authenticator
     store Store
     engine Engine
+    campaignStore CampaignStore
+    starter CampaignStarter
 }
 
 func NewHandler(auth Authenticator, store Store, engine Engine) (*Handler, error) {
@@ -124,6 +127,7 @@ func problem(w http.ResponseWriter, code int, message string) {
 func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
     w.Header().Set("Cache-Control", "no-store")
     w.Header().Set("X-Content-Type-Options", "nosniff")
+    if r.URL.Path=="/api/tactics/runs" {h.createCampaign(w,r);return}
     const prefix = "/api/tactics/runs/"
     if !strings.HasPrefix(r.URL.Path, prefix) { problem(w, http.StatusNotFound, "Not found"); return }
     parts := strings.Split(strings.TrimPrefix(r.URL.Path, prefix), "/")
