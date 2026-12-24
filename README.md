@@ -356,3 +356,14 @@ móvil para la misma cuenta y verifica el checkpoint persistido sin
 localStorage. No publica ni usa el dominio real. Solo un push verde a main
 sube el artefacto `tactics-staging-<SHA>` para admisión posterior por el
 publicador privado R2 común de ShadowOps.
+
+### Candidato de API firmado, no despliegue
+
+El mismo patrón de la API de Chronicles: solo con contratos Go/Mongo,
+imágenes AMD64/ARM64 y preflight de contenido verdes, un push al main
+vigente puede producir `ghcr.io/evilsysadmin/tactics-api:staging-<SHA>`.
+El job registra el digest inmutable multi-arch y la atestación de provenance
+de GitHub vinculada al repositorio, workflow y SHA. Un PR o SHA obsoleto no
+publica. No hay etiqueta latest, secreto de Cloudflare/OCI, ni acceso a
+Mongo real: Infra debe admitir el digest y los permisos del runtime por
+separado antes de cualquier rollout.
