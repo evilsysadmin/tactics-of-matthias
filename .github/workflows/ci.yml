@@ -17,7 +17,7 @@ jobs:
   profiles:
     # Shared private-r2-vite-v1 source policy, not a game-owned deployer.
     name: Validate private Vite candidate
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     services:
       mongo:
