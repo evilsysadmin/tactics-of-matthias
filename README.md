@@ -344,3 +344,15 @@ de la expedición authored y certificados TLS en una imagen scratch no-root.
 red, Mongo, Identity ni un listener. CI ejecuta esa prueba en el build AMD64
 sin red, con raíz de solo lectura y sin credenciales, y compila/verifica la
 arquitectura ARM64. No publica la imagen, no abre puertos y no cambia Infra.
+
+### Candidato web para el publicador común de Infra
+
+El CI de origen `Validate private Vite candidate` conserva la distribución
+exacta antes y después del smoke Chromium, sin credenciales de publicación.
+El smoke monta el build real en un navegador de escritorio, valida el
+intercambio de sesión en un adaptador **solo de test** y juega un movimiento
+contra el HTTP handler Go y Mongo efímero reales. Abre otra sesión Chromium
+móvil para la misma cuenta y verifica el checkpoint persistido sin
+localStorage. No publica ni usa el dominio real. Solo un push verde a main
+sube el artefacto `tactics-staging-<SHA>` para admisión posterior por el
+publicador privado R2 común de ShadowOps.

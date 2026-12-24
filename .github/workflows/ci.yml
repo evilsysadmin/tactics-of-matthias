@@ -15,9 +15,23 @@ concurrency:
 
 jobs:
   profiles:
-    name: Portable tactics profiles
-    runs-on: ubuntu-latest
-    timeout-minutes: 7
+    # Shared private-r2-vite-v1 source policy, not a game-owned deployer.
+    name: Validate private Vite candidate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok' || exit 1"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      TACTICS_MONGO_INTEGRATION_URI: mongodb://127.0.0.1:27017/?directConnection=true
+      GOTOOLCHAIN: local
     steps:
       - uses: actions/checkout@v7
         with:
@@ -27,5 +41,36 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
-      - run: npm test
-      - run: npm run build
+      - name: Test confirmed server browser contracts
+        run: npm test
+      - name: Build immutable Vite distribution
+        run: |
+          npm run build
+          node scripts/verify-vite-candidate.mjs record "$RUNNER_TEMP/tactics-fingerprint.json"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.27.5'
+          cache: true
+          cache-dependency-path: api/go.sum
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Boot protected browser candidate in Chromium
+        working-directory: api
+        env:
+          TACTICS_BROWSER_INTEGRATION: '1'
+        run: |
+          set -euo pipefail
+          test "$(go env GOVERSION)" = 'go1.27.5'
+          go mod verify
+          go test ./internal/tacticsmongo -run '^TestProtectedBrowserAgainstAuthoredAPIAndMongo$' -v -count=1 -timeout 3m | tee "$RUNNER_TEMP/tactics-browser.log"
+          grep -F 'TACTICS_BROWSER_MONGO_OK desktop=1280 mobile=390 persisted_checkpoint=1 same_account=true' "$RUNNER_TEMP/tactics-browser.log"
+      - name: Verify source-pinned release package
+        run: node scripts/verify-vite-candidate.mjs verify "$RUNNER_TEMP/tactics-fingerprint.json"
+      - name: Upload SHA-bound Web candidate for Infra admission
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: tactics-staging-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
