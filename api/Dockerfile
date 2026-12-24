@@ -20,6 +20,14 @@ RUN set -eu; \
     go version -m /out/tactics-api | grep -Fqx "$(printf '\tbuild\tGOOS=%s' "$TARGETOS")"; \
     go version -m /out/tactics-api | grep -Fqx "$(printf '\tbuild\tGOARCH=%s' "$TARGETARCH")"
 
+# Apply file and directory modes separately: chmod 0444 on a multi-file
+# Docker COPY can also create a non-traversable destination directory.
+COPY content/expeditions/archivo-sellado/campaign-start.json \
+  content/expeditions/archivo-sellado/archivo-sellado.json \
+  content/expeditions/archivo-sellado/archivo-sellado.combat.json /out/content/archivo-sellado/
+RUN chmod 0555 /out/content /out/content/archivo-sellado && \
+    chmod 0444 /out/content/archivo-sellado/*.json
+
 FROM scratch
 ARG TACTICS_SOURCE_SHA
 LABEL org.opencontainers.image.source="https://github.com/evilsysadmin/tactics-of-matthias" \
@@ -28,9 +36,7 @@ ENV ENVIRONMENT=staging TACTICS_BUILD_SHA=$TACTICS_SOURCE_SHA \
     TACTICS_CONTENT_ROOT=/app/content/archivo-sellado
 COPY --from=build /out/tactics-api /app/tactics-api
 COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY --chmod=0444 content/expeditions/archivo-sellado/campaign-start.json \
-  content/expeditions/archivo-sellado/archivo-sellado.json \
-  content/expeditions/archivo-sellado/archivo-sellado.combat.json /app/content/archivo-sellado/
+COPY --from=build /out/content/ /app/content/
 USER 65532:65532
 EXPOSE 8080
 ENTRYPOINT ["/app/tactics-api"]
