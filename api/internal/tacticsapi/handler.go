@@ -109,6 +109,8 @@ func validAction(action Action) bool {
             *action.X < 4096 && *action.Y < 4096 && action.EnemyID == ""
     case "attack":
         return validID(action.EnemyID) && action.X == nil && action.Y == nil
+    case "wait":
+        return action.X == nil && action.Y == nil && action.EnemyID == ""
     default:
         return false
     }
@@ -189,6 +191,10 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
     if request.ExpectedWorldVersion == nil || *request.ExpectedWorldVersion < 0 ||
         !validAction(request.Action) {
         problem(w, http.StatusUnprocessableEntity, "Invalid action"); return
+    }
+    if request.Action.Kind=="wait" {
+        capability,ok:=h.engine.(interface{SupportsWait() bool})
+        if !ok||!capability.SupportsWait(){problem(w,http.StatusUnprocessableEntity,"Invalid action");return}
     }
     if *request.ExpectedWorldVersion != run.WorldVersion {
         problem(w, http.StatusConflict, "World version conflict"); return

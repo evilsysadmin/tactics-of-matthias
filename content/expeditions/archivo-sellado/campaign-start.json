@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mapId": "archivo-sellado",
+  "mapRevision": 1,
+  "title": "El archivo sellado",
+  "state": {
+    "version": 1,
+    "objective": "defeat-all",
+    "mapId": "archivo-sellado",
+    "x": 1,
+    "y": 1,
+    "phase": "explore",
+    "turnPhase": "party",
+    "direction": 1,
+    "turns": 0,
+    "party": [
+      {"id": "matthias", "hp": 7},
+      {"id": "rook", "hp": 10},
+      {"id": "bishop", "hp": 6},
+      {"id": "knight", "hp": 8}
+    ],
+    "enemies": [
+      {"id": "centinela", "hp": 3, "cell": {"x": 5, "y": 1}},
+      {"id": "custodio", "hp": 4, "cell": {"x": 7, "y": 5}}
+    ]
+  }
+}

@@ -89,3 +89,13 @@ func TestBasicHTTPPersistsActualCheckpointAndRejectsUnsupportedAuthoring(t *test
  c.combat.RewardPolicy="none";delete(c.combat.Enemies,"b")
  if _,err:=basicEngine(t,c).Apply(context.Background(),run,attackEnemy("a"));err==nil{t.Fatal("missing authored enemy accepted")}
 }
+
+func TestBasicWaitConsumesExactlyOneActionAndEnemyResponse(t *testing.T){
+ run,c:=basicRun(t,8);e:=basicEngine(t,c)
+ next,err:=e.Apply(context.Background(),run,tacticsapi.Action{Kind:"wait",MemberID:"matthias"})
+ if err!=nil{t.Fatal(err)}
+ state,_,err:=DecodeState(next);if err!=nil{t.Fatal(err)}
+ if state.Party[0].HP!=4||state.Turns!=1||next.WorldVersion!=1||state.TurnPhase!="party"||
+  state.Enemies[0].HP!=2||state.Enemies[1].HP!=2{t.Fatalf("invalid wait result %+v",state)}
+ if _,err:=e.Apply(context.Background(),run,tacticsapi.Action{Kind:"wait",MemberID:"wrong"});err==nil{t.Fatal("unowned actor waited")}
+}

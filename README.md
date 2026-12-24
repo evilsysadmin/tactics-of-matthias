@@ -275,3 +275,17 @@ Chronicles: los árboles de progresión, habilidades, equipo avanzado, patrullas
 legacy, recompensas y otras expediciones necesitan sus propios contratos.
 Ningún mapa de prueba queda disponible como runtime. La siguiente pieza es
 contenido jugable authored propio y el servicio protegido.
+
+### Primera expedición real: El archivo sellado
+
+`content/expeditions/archivo-sellado/` es el contenido versionado propio
+de Tactics, no un mapa de prueba ni un fallback. La compañía de cuatro
+héroes parte de un archivo clausurado y se enfrenta a dos encuentros
+distintos. El servidor seleccionará explícitamente este directorio y
+su contrato de victoria. La prueba de integración recorre esta expedición
+desde la creación HTTP autenticada hasta la victoria con Mongo real
+desechable, y comprueba la revisión guardada y el replay tras cada acción.
+El conductor de prueba no se distribuye con el juego. La acción de pasar
+consume un turno completo y ejecuta la respuesta enemiga, solo cuando
+el reducer la admite. Pendientes: ejecutable protegido, SSO, UX y
+publicación en staging.

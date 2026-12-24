@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mapId": "archivo-sellado",
+  "mapRevision": 1,
+  "objective": "defeat-all",
+  "rewardPolicy": "none",
+  "party": {
+    "matthias": {"agility": 4, "damageReduction": 0},
+    "rook": {"agility": 2, "damageReduction": 0},
+    "bishop": {"agility": 3, "damageReduction": 0},
+    "knight": {"agility": 5, "damageReduction": 0}
+  },
+  "enemies": {
+    "centinela": {"agility": 2, "retaliation": 1, "movement": "cardinal-chase", "reach": 1, "engageRange": 4, "requiresLineOfSight": true},
+    "custodio": {"agility": 1, "retaliation": 1, "movement": "hold", "reach": 2, "engageRange": 4, "requiresLineOfSight": true}
+  }
+}
