@@ -50,6 +50,15 @@ func (s *CampaignStarter) Start(ctx context.Context,owner,id string)(tacticsapi.
  for _,enemy:=range state.Enemies{
   if enemy.HP>0&&enemy.Cell.X==state.X&&enemy.Cell.Y==state.Y{return tacticsapi.Run{},ErrInvalidContent}
  }
+ if state.Objective==BasicObjective{
+  // Never create a basic campaign whose full reducer cannot admit its
+  // private map, roster or rules. No default content-based fallback.
+  basic,ok:=s.catalog.(BasicCatalog)
+  if !ok{return tacticsapi.Run{},ErrInvalidContent}
+  effects,err:=NewBasicEffects(basic,nil)
+  if err!=nil{return tacticsapi.Run{},err}
+  if _,_,_,err:=effects.rules(ctx,run);err!=nil{return tacticsapi.Run{},err}
+ }
  if err:=ctx.Err();err!=nil{return tacticsapi.Run{},err}
  return run,nil
 }

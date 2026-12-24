@@ -100,3 +100,25 @@ func(d *Directory)LoadCampaignStart(ctx context.Context)(tacticsengine.CampaignS
   value.MapRevision>1000000||value.Title==""||len(value.Title)>128{return zero,ErrCatalog}
  return tacticsengine.CampaignStart{MapID:value.MapID,MapRevision:value.MapRevision,Title:value.Title,State:value.State},nil
 }
+
+// An explicit private map-specific rules file opts into the complete basic
+// expedition reducer. Legacy maps without this supported contract fail.
+var _ tacticsengine.BasicCatalog=(*Directory)(nil)
+func(d *Directory)LoadBasicCombat(ctx context.Context,id string)(tacticsengine.BasicCombat,error){
+ var zero tacticsengine.BasicCombat
+ if d==nil||d.root==nil||!validMapID(id)||ctx.Err()!=nil{return zero,ErrCatalog}
+ f,err:=d.root.Open(id+".combat.json")
+ if err!=nil{return zero,ErrCatalog};defer f.Close()
+ data,err:=io.ReadAll(io.LimitReader(f,maxManifestBytes+1))
+ if err!=nil||len(data)==0||len(data)>maxManifestBytes||ctx.Err()!=nil{return zero,ErrCatalog}
+ decoder:=json.NewDecoder(bytes.NewReader(data));decoder.DisallowUnknownFields()
+ var value tacticsengine.BasicCombat
+ if err:=decoder.Decode(&value);err!=nil{return zero,ErrCatalog}
+ var trailing any
+ if err:=decoder.Decode(&trailing);err!=io.EOF{return zero,ErrCatalog}
+ if value.SchemaVersion!=1||value.MapID!=id||value.MapRevision<1||value.MapRevision>1000000||
+  value.Objective!=tacticsengine.BasicObjective||value.RewardPolicy!="none"{
+  return zero,ErrCatalog
+ }
+ return value,nil
+}

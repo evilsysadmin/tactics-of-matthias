@@ -32,6 +32,7 @@ type Initiative struct{
 // which belongs to the server-authorized run.
 type StateV1 struct{
  Version int `json:"version"`
+ Objective string `json:"objective,omitempty"`
  MapID string `json:"mapId"`
  X int `json:"x"`
  Y int `json:"y"`
@@ -114,9 +115,11 @@ func DecodeState(run tacticsapi.Run)(StateV1,tacticsrules.Snapshot,error){
   return zero,tacticsrules.Snapshot{},ErrCorruptRun
  }
  if !((run.Status=="active"&&(state.Phase=="explore"||state.Phase=="combat")) ||
-  (run.Status=="defeated"&&state.Phase=="defeated")) {
+  (run.Status=="defeated"&&state.Phase=="defeated")||
+  (run.Status=="completed"&&state.Phase=="completed"&&state.Objective==BasicObjective)) {
   return zero,tacticsrules.Snapshot{},ErrCorruptRun
  }
+ if state.Objective!=""&&state.Objective!=BasicObjective{return zero,tacticsrules.Snapshot{},ErrCorruptRun}
  if state.Turns<0 || state.Direction<0 || state.Direction>3 || len(state.Flags)>256{
   return zero,tacticsrules.Snapshot{},ErrCorruptRun
  }
@@ -167,6 +170,10 @@ func DecodeState(run tacticsapi.Run)(StateV1,tacticsrules.Snapshot,error){
    }
    occupied[enemy.Cell]=true
   }
+ }
+ if run.Status=="completed"&&(!allDefeated(state.Enemies)||aliveParty==0||state.Initiative!=nil||
+  len(state.PartyPositions)!=0||len(state.EngagedEnemyIDs)!=0||state.TurnPhase!="party"){
+  return zero,tacticsrules.Snapshot{},ErrCorruptRun
  }
  var order []tacticsrules.Actor
  var cursor int
@@ -233,11 +240,10 @@ func validNext(before,next tacticsapi.Run)error{
   // transition handler. Reject even a well-formed replacement terrain.
   return ErrInvalidOutcome
  }
- if next.Status!="active"&&next.Status!="defeated"{
-  // "completed" needs its own authored reward/transition contract.
-  return ErrInvalidOutcome
- }
- if _,_,err:=DecodeState(next);err!=nil{return ErrInvalidOutcome}
+ if next.Status!="active"&&next.Status!="defeated"&&next.Status!="completed"{return ErrInvalidOutcome}
+ prior,_,err:=DecodeState(before);if err!=nil{return ErrInvalidOutcome}
+ state,_,err:=DecodeState(next);if err!=nil||state.Objective!=prior.Objective{return ErrInvalidOutcome}
+ if next.Status=="completed"&&prior.Objective!=BasicObjective{return ErrInvalidOutcome}
  if bytes.Equal(before.State,next.State) && before.MapID==next.MapID{
   return ErrInvalidOutcome
  }

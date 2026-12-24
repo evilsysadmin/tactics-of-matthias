@@ -252,3 +252,26 @@ creación idempotente, aislamiento por usuario y conservación del checkpoint.
 Todavía no se monta la ruta en un servidor público: faltan el contenido
 authored completo, efectos de juego, SSO y el host de navegador. El estado
 de staging y los guardados de Chronicles no cambian.
+
+### Primer reducer completo de expediciones básicas
+
+El motor independiente incorpora `NewBasicEffects`: avance de un turno por
+movimiento/ataque, contacto e iniciativa real, trampas, movimiento/espera/daño
+enemigo, muerte y victoria, persistiendo únicamente un checkpoint completo.
+Las clases base y el daño determinista corresponden a las reglas Tactics
+portadas de Chronicles (referencia ebd26a18, `chroniclesOfMatthiasTactics.js`
+y `chroniclesOfMatthiasTurns.js`). La primera expedición independiente adopta
+un objetivo explícito propio `defeat-all`, no la transición de mapa legacy.
+Cada mapa que lo usa debe tener un manifiesto privado versionado
+`{mapId}.combat.json` con estadísticas de los actores, objetivo y política
+`rewardPolicy: none`. Rechaza mapas con salidas o contenido desconocido,
+estadísticas ausentes, recompensas legacy sin implementar y perfiles de IA
+no soportados. Los enemigos muertos se retiran del orden y del roster de
+iniciativa en la misma transición, sin conceder turnos extra. Daño, derrota,
+victoria y checkpoint HTTP se prueban con datos sintéticos únicamente en CI.
+
+No es aún una publicación ni una afirmación de paridad completa con
+Chronicles: los árboles de progresión, habilidades, equipo avanzado, patrullas
+legacy, recompensas y otras expediciones necesitan sus propios contratos.
+Ningún mapa de prueba queda disponible como runtime. La siguiente pieza es
+contenido jugable authored propio y el servicio protegido.
