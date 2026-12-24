@@ -115,3 +115,13 @@ test('confirmed terminal result disables game commands and destroys viewport', a
   assert.equal(await h.host.dispatchAction({kind:'wait'}),false);
   h.host.dispose();
 });
+
+test('definitive owner denial clears previous account frame and roster', async () => {
+  const h=setup(async()=>{throw {status:401};});
+  await h.host.start();
+  assert.equal(await h.host.dispatchAction({kind:'move',x:2,y:1}),false);
+  assert.equal(h.views[0].disposed,true);
+  assert.equal(h.host.session,null);
+  assert.equal(h.host.status,'error');
+  h.host.dispose();
+});

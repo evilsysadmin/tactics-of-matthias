@@ -324,3 +324,13 @@ After an ambiguous write it stops accepting commands until authorized bootstrap.
 The authored campaign persists maximum HP separately from current HP; subsequent
 transitions cannot replace that baseline. This does not yet activate a browser
 session exchange, protected origin route or staging deployment.
+
+The browser entry point now attempts a remote campaign only at the registered
+Tactics staging origin. It exchanges a central ShadowOps ID token only when
+the protected cookie is missing/expired and verifies the retained cookie;
+there are no persisted browser tokens or game saves. The explicit default
+campaign slot is shared across devices for the same verified account, with
+owner-bound server-generated run IDs and strict checkpoint acknowledgements.
+One definitive 401 admits one same-account refresh/retry; ambiguous failures
+remain stopped until re-bootstrap. This transport needs a reviewed protected
+edge with the exact dynamic API routes; DNS holding is not live game evidence.
