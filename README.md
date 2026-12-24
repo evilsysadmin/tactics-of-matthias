@@ -334,3 +334,13 @@ owner-bound server-generated run IDs and strict checkpoint acknowledgements.
 One definitive 401 admits one same-account refresh/retry; ambiguous failures
 remain stopped until re-bootstrap. This transport needs a reviewed protected
 edge with the exact dynamic API routes; DNS holding is not live game evidence.
+
+### Paquete propio de API para A1
+
+`docker buildx build --platform linux/arm64 --build-arg TACTICS_SOURCE_SHA=<SHA> -f api/Dockerfile .`
+construye el binario Go 1.27.5 para ARM64 y empaqueta únicamente tres manifiestos
+de la expedición authored y certificados TLS en una imagen scratch no-root.
+`check-package` verifica el SHA compilado y el contenido auténtico, sin iniciar
+red, Mongo, Identity ni un listener. CI ejecuta esa prueba en el build AMD64
+sin red, con raíz de solo lectura y sin credenciales, y compila/verifica la
+arquitectura ARM64. No publica la imagen, no abre puertos y no cambia Infra.

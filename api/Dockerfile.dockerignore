@@ -1,0 +1,14 @@
+**
+!api/
+!api/go.mod
+!api/go.sum
+!api/internal/
+!api/internal/**
+!api/cmd/
+!api/cmd/**
+!content/
+!content/expeditions/
+!content/expeditions/archivo-sellado/
+!content/expeditions/archivo-sellado/campaign-start.json
+!content/expeditions/archivo-sellado/archivo-sellado.json
+!content/expeditions/archivo-sellado/archivo-sellado.combat.json
