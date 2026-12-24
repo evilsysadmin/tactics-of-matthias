@@ -7,6 +7,7 @@ import (
     "crypto/sha256"
     "encoding/hex"
     "encoding/json"
+    "errors"
     "io"
     "net/http"
     "strings"
@@ -63,6 +64,7 @@ func (h *Handler) createCampaign(w http.ResponseWriter,r *http.Request) {
     token:=strings.TrimSpace(strings.TrimPrefix(values[0],"Bearer "))
     if token=="" {problem(w,http.StatusUnauthorized,"Not authenticated");return}
     owner,err:=h.auth.Authenticate(r.Context(),token)
+    if errors.Is(err,ErrAuthenticationUnavailable){problem(w,http.StatusServiceUnavailable,"Identity unavailable");return}
     if err!=nil||!validID(owner){problem(w,http.StatusUnauthorized,"Not authenticated");return}
     r.Body=http.MaxBytesReader(w,r.Body,1024)
     decoder:=json.NewDecoder(r.Body)

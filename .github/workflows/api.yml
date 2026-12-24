@@ -55,6 +55,8 @@ jobs:
         run: go mod verify
       - run: go test ./... -count=1
       - run: go vet ./...
+      - name: Compile independent staging API binary
+        run: go build -ldflags "-X main.buildSHA=${GITHUB_SHA}" -o /tmp/tactics-api ./cmd/tactics-api
       - name: Install pinned Go vulnerability scanner
         run: go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
       - name: Reject reachable known Go vulnerabilities

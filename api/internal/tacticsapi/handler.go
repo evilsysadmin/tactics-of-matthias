@@ -15,6 +15,7 @@ import (
 
 var ErrIllegalAction = errors.New("illegal tactics action")
 var ErrCampaignUnavailable = errors.New("real campaign starter required")
+var ErrAuthenticationUnavailable = errors.New("central Identity temporarily unavailable")
 
 type Authenticator interface {
     // Authenticate verifies a valid, unexpired token for the TACTICS audience
@@ -155,6 +156,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
     token := strings.TrimSpace(strings.TrimPrefix(values[0], "Bearer "))
     if token == "" { problem(w, http.StatusUnauthorized, "Not authenticated"); return }
     owner, err := h.auth.Authenticate(r.Context(), token)
+    if errors.Is(err,ErrAuthenticationUnavailable) {problem(w,http.StatusServiceUnavailable,"Identity unavailable");return}
     if err != nil || !validID(owner) {
         problem(w, http.StatusUnauthorized, "Not authenticated"); return
     }
