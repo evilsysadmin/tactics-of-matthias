@@ -289,3 +289,18 @@ El conductor de prueba no se distribuye con el juego. La acción de pasar
 consume un turno completo y ejecuta la respuesta enemiga, solo cuando
 el reducer la admite. Pendientes: ejecutable protegido, SSO, UX y
 publicación en staging.
+
+### Servicio Go de staging y ShadowOps ID
+
+`api/cmd/tactics-api` materializa el motor y la expedición en un proceso
+propio, no en Chronicles. Solo acepta `ENVIRONMENT=staging`, una URI Atlas
+TLS con base exacta `shadowops_tactics_staging`, una credencial propia de
+freshness (`TACTICS_IDENTITY_FRESHNESS_CREDENTIAL`), un directorio absoluto
+autorizado de contenido y `TACTICS_BUILD_SHA` exacto que debe coincidir con el SHA incrustado al compilar. No arranca si la
+expedición o Mongo no están disponibles. El endpoint de juego usa exclusivamente
+JWT Ed25519 de ShadowOps ID staging con audiencia `tactics` y consulta
+freshness en cada petición; no usa nombres de login ni tokens de otros juegos.
+Un fallo temporal de Identity devuelve 503, no 401 de relogin. Puerto privado
+8080 y rutas health/ready/release, sin publicar DNS, abrir CORS ni copiar
+credenciales. La infraestructura y el frontend deben conectarse por el
+contrato de staging revisado; esta implementación no es un despliegue.

@@ -66,3 +66,20 @@ func TestCampaignRejectsUntrustedStateAndUnavailableStarter(t *testing.T){
  if w:=call(original,req("POST","/api/tactics/runs","signed-alice",seedRequest));w.Code!=404{t.Fatal("legacy handler exposed creation")}
  if _,err:=NewCampaignHandler(tokenAuth{},store,&rules{},nil);err==nil{t.Fatal("missing starter accepted")}
 }
+
+type unavailableIdentity struct{}
+func(unavailableIdentity)Authenticate(_ context.Context,_ string)(string,error){return "",ErrAuthenticationUnavailable}
+func TestIdentityFailureIsServiceUnavailableNotRelogin(t *testing.T){
+ store:=&campaignMemory{memoryStore:newStore()}
+ h,err:=NewCampaignHandler(unavailableIdentity{},store,&rules{},testStarter{})
+ if err!=nil{t.Fatal(err)}
+ for _,test:=range []struct{method,path,body string}{
+  {"POST","/api/tactics/runs",seedRequest},
+  {"GET","/api/tactics/runs/run-1/bootstrap",""},
+  {"POST","/api/tactics/runs/run-1/actions",`{"expectedWorldVersion":0,"action":{"kind":"wait","memberId":"matthias"}}`},
+ }{
+  r:=call(h,req(test.method,test.path,"signed",test.body))
+  if r.Code!=503{t.Fatalf("authority downtime forced login: %d",r.Code)}
+ }
+ if store.loaded!=0||store.insertions!=0||store.swaps!=0{t.Fatal("unavailable authority accessed storage")}
+}
