@@ -58,7 +58,15 @@ type Effects interface{
  ResolveMove(context.Context,tacticsapi.Run,tacticsrules.Decision)(tacticsapi.Run,error)
  ResolveAttack(context.Context,tacticsapi.Run,tacticsrules.AttackDecision)(tacticsapi.Run,error)
 }
+type WaitEffects interface{
+ ResolveWait(context.Context,tacticsapi.Run,string)(tacticsapi.Run,error)
+}
 type Engine struct{effects Effects}
+func(e *Engine)SupportsWait()bool{
+ if e==nil{return false}
+ _,ok:=e.effects.(WaitEffects)
+ return ok
+}
 var _ tacticsapi.Engine=(*Engine)(nil)
 
 func New(effects Effects)(*Engine,error){
@@ -283,6 +291,12 @@ func (e *Engine) Apply(ctx context.Context,run tacticsapi.Run,action tacticsapi.
    return tacticsapi.Run{},fmt.Errorf("Tactics attack state: %w",err)
   }
   next,err=e.effects.ResolveAttack(ctx,run,decision)
+  if err!=nil{return tacticsapi.Run{},err}
+ case "wait":
+  if action.X!=nil||action.Y!=nil||action.EnemyID!=""{return tacticsapi.Run{},tacticsapi.ErrIllegalAction}
+  wait,ok:=e.effects.(WaitEffects)
+  if !ok{return tacticsapi.Run{},tacticsapi.ErrIllegalAction}
+  next,err=wait.ResolveWait(ctx,run,action.MemberID)
   if err!=nil{return tacticsapi.Run{},err}
  default:
   return tacticsapi.Run{},tacticsapi.ErrIllegalAction

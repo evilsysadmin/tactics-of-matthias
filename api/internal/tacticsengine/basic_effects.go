@@ -278,3 +278,20 @@ func (e *BasicEffects) ResolveAttack(ctx context.Context,run tacticsapi.Run,deci
  if err!=nil{return tacticsapi.Run{},err}
  return finishVersion(run,next)
 }
+
+// Waiting is an actual player initiative action, never an exploration
+// shortcut or a way to skip the enemy's response.
+func(e *BasicEffects)ResolveWait(ctx context.Context,run tacticsapi.Run,memberID string)(tacticsapi.Run,error){
+ rules,state,_,err:=e.rules(ctx,run)
+ if err!=nil{return tacticsapi.Run{},err}
+ if state.Phase!="combat"||state.TurnPhase!="party"||state.Initiative==nil||
+  state.Initiative.Order[state.Initiative.Cursor].ID!=memberID{return tacticsapi.Run{},tacticsapi.ErrIllegalAction}
+ living:=false
+ for _,member:=range state.Party{if member.ID==memberID&&member.HP>0{living=true}}
+ if !living||state.Turns==math.MaxInt{return tacticsapi.Run{},tacticsapi.ErrIllegalAction}
+ state.Turns++
+ next,err:=afterAction(run,state)
+ if err==nil{next,err=e.resolveEnemies(ctx,next,rules)}
+ if err!=nil{return tacticsapi.Run{},err}
+ return finishVersion(run,next)
+}
