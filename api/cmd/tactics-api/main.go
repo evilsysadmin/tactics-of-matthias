@@ -18,6 +18,7 @@ import (
  "time"
 
  "github.com/evilsysadmin/tactics-of-matthias/api/internal/identityauth"
+ "github.com/evilsysadmin/tactics-of-matthias/api/internal/originauth"
  "github.com/evilsysadmin/tactics-of-matthias/api/internal/tacticsapi"
  "github.com/evilsysadmin/tactics-of-matthias/api/internal/tacticscatalog"
  "github.com/evilsysadmin/tactics-of-matthias/api/internal/tacticsengine"
@@ -139,10 +140,12 @@ func run()error{
  if err!=nil{return errors.New("isolated Mongo staging store unavailable")}
  game,err:=tacticsapi.NewCampaignHandler(verifier,store,engine,starter)
  if err!=nil{return errConfig}
+ origin,err:=originauth.New(game,c.credential,time.Now)
+ if err!=nil{return errConfig}
  if startup.Err()!=nil{return errors.New("Tactics staging startup timeout")}
  // The listener is intended only within the reviewed private container
  // network. No public routing, listener override or TLS bypass is provided.
- server:=&http.Server{Addr:":8080",Handler:runtimeHTTP(game,c.source,ping),
+ server:=&http.Server{Addr:":8080",Handler:runtimeHTTP(origin,c.source,ping),
  ReadHeaderTimeout:5*time.Second,ReadTimeout:10*time.Second,WriteTimeout:12*time.Second,
  IdleTimeout:30*time.Second,MaxHeaderBytes:16*1024}
  done:=make(chan error,1)
