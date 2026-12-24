@@ -230,3 +230,25 @@ The function is pure, uses no client-authored positions, and does not roll initi
 `tacticsengine.StageEnemyNonAttack` now applies the **move/wait** intent of the current enemy on a **pending server-owned run**, verifying the private map revision/geometry and the actual engaged initiative roster. It updates the living enemy's current position, advances exactly one initiative slot (including to another enemy), and preserves party HP. It rejects attempts to repeat an enemy action when the next actor is a hero.
 
 When the enemy is already able to attack, the stage returns `ErrEnemyAttackUnresolved` and changes **nothing**: damage, equipment, paralysis and multi-strike sequences require their authored real Effects implementation. Even successful moves/waits deliberately keep the old `worldVersion`, **not writable to Mongo CAS** as a completed turn. Tests cover enemy-first movement, wait, pending damage, invalid private catalog and consecutive enemy slots.
+
+### Creación de campañas individuales (contrato servidor)
+
+El nuevo constructor explícito `NewCampaignHandler` admite
+`POST /api/tactics/runs` solo si recibe autenticador, almacenamiento con
+inserción atómica, motor de efectos completo y un creador de campaña.
+El cuerpo contiene únicamente `requestId` (32 hexadecimales); el ID de
+partida deriva de esa clave y el sujeto autenticado. Repetir la petición
+devuelve la partida persistida sin resetearla, incluso ante concurrencia
+o una respuesta perdida. No se acepta owner, mapa, equipo ni estado del
+navegador; el handler antiguo sigue sin publicar la ruta de creación.
+
+El creador usa un `campaign-start.json` privado, versionado y explícito
+del catálogo del servidor, enlazado a la misma revisión de mapa. Usa
+`DecodeState` para rechazar estados iniciales inválidos. El catálogo no
+incluye contenidos de ejemplo en runtime. Mongo es insert-only para
+creación y conserva CAS para acciones. Pruebas de concurrencia cubren
+creación idempotente, aislamiento por usuario y conservación del checkpoint.
+
+Todavía no se monta la ruta en un servidor público: faltan el contenido
+authored completo, efectos de juego, SSO y el host de navegador. El estado
+de staging y los guardados de Chronicles no cambian.

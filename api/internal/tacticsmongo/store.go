@@ -27,7 +27,7 @@ type Store struct {
  col *mongo.Collection
  timeout time.Duration
 }
-var _ tacticsapi.Store=(*Store)(nil)
+var _ tacticsapi.CampaignStore=(*Store)(nil)
 
 type document struct {
  ID string `bson:"_id"`
@@ -97,4 +97,19 @@ func (s *Store) CompareAndSwap(ctx context.Context,owner,id string,expected int6
  )
  if err!=nil{return false,ErrUnavailable}
  return result.ModifiedCount==1,nil
+}
+
+// InsertNew is deliberately insert-only. A duplicate cannot change a
+// campaign's state, even in a race or if the first response was lost.
+func (s *Store) InsertNew(ctx context.Context,owner string,run tacticsapi.Run)(bool,error){
+ if s==nil||s.col==nil{return false,ErrUnavailable}
+ if owner==""||run.Owner!=owner||run.ID==""||run.MapID==""||run.Map.ID!=run.MapID||
+  run.WorldVersion!=0||run.Status!="active"||len(run.State)==0||
+  len(run.State)>256*1024||!json.Valid(run.State){return false,ErrInvalidRun}
+ c,cancel:=context.WithTimeout(ctx,s.timeout);defer cancel()
+ _,err:=s.col.InsertOne(c,document{ID:run.ID,Owner:owner,MapID:run.MapID,
+  WorldVersion:0,Status:run.Status,Map:run.Map,StateJSON:string(run.State),UpdatedAt:time.Now().UTC()})
+ if mongo.IsDuplicateKeyError(err){return false,nil}
+ if err!=nil{return false,ErrUnavailable}
+ return true,nil
 }

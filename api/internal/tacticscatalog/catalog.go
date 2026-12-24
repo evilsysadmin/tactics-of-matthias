@@ -73,3 +73,30 @@ func(d *Directory)LoadMapContent(ctx context.Context,id string)(tacticsengine.Pr
   Grid:append([]string(nil),value.Grid...),Traps:value.Traps,
  },nil
 }
+
+// The campaign entry is a distinct, server-private authoring file, never
+// an HTTP input or default map. Its state is validated again by the starter.
+type campaignManifest struct {
+ SchemaVersion int `json:"schemaVersion"`
+ MapID string `json:"mapId"`
+ MapRevision int `json:"mapRevision"`
+ Title string `json:"title"`
+ State json.RawMessage `json:"state"`
+}
+var _ tacticsengine.CampaignCatalog=(*Directory)(nil)
+func(d *Directory)LoadCampaignStart(ctx context.Context)(tacticsengine.CampaignStart,error){
+ var zero tacticsengine.CampaignStart
+ if d==nil||d.root==nil||ctx.Err()!=nil{return zero,ErrCatalog}
+ f,err:=d.root.Open("campaign-start.json")
+ if err!=nil{return zero,ErrCatalog};defer f.Close()
+ data,err:=io.ReadAll(io.LimitReader(f,maxManifestBytes+1))
+ if err!=nil||len(data)==0||len(data)>maxManifestBytes||ctx.Err()!=nil{return zero,ErrCatalog}
+ decoder:=json.NewDecoder(bytes.NewReader(data));decoder.DisallowUnknownFields()
+ var value campaignManifest
+ if err:=decoder.Decode(&value);err!=nil{return zero,ErrCatalog}
+ var trailing any
+ if err:=decoder.Decode(&trailing);err!=io.EOF{return zero,ErrCatalog}
+ if value.SchemaVersion!=1||!validMapID(value.MapID)||value.MapRevision<1||
+  value.MapRevision>1000000||value.Title==""||len(value.Title)>128{return zero,ErrCatalog}
+ return tacticsengine.CampaignStart{MapID:value.MapID,MapRevision:value.MapRevision,Title:value.Title,State:value.State},nil
+}

@@ -127,3 +127,24 @@ func TestCatalogDirectoryIsolationAndSize(t *testing.T){
  if _,err:=c.LoadMapContent(context.Background(),"large");
   !errors.Is(err,ErrCatalog){t.Fatalf("oversized manifest accepted: %v",err)}
 }
+
+func TestPrivateCampaignStartRequiresExactAuthoredMap(t *testing.T){
+ dir:=t.TempDir()
+ const mapData=`{"schemaVersion":1,"mapId":"crypt","mapRevision":2,"grid":["#####","#...#","#...#","#####"],"traps":[]}`
+ const start=`{"schemaVersion":1,"mapId":"crypt","mapRevision":2,"title":"Test-only","state":{"version":1,"mapId":"crypt","x":1,"y":1,"phase":"explore","turnPhase":"party","party":[{"id":"matthias","hp":4}],"enemies":[]}}`
+ if err:=os.WriteFile(filepath.Join(dir,"crypt.json"),[]byte(mapData),0600);err!=nil{t.Fatal(err)}
+ catalog,err:=NewDirectory(dir);if err!=nil{t.Fatal(err)};defer catalog.Close()
+ builder,err:=tacticsengine.NewCampaignStarter(catalog);if err!=nil{t.Fatal(err)}
+ if _,err:=builder.Start(context.Background(),"alice","run-a");err==nil{t.Fatal("made up missing campaign")}
+ if err:=os.WriteFile(filepath.Join(dir,"campaign-start.json"),[]byte(start),0600);err!=nil{t.Fatal(err)}
+ run,err:=builder.Start(context.Background(),"alice","run-a")
+ if err!=nil||run.Owner!="alice"||run.WorldVersion!=0||run.Map.Version!=2{t.Fatalf("start failed %v",err)}
+ for _,bad:=range []string{
+  strings.Replace(start,`"mapRevision":2`,`"mapRevision":3`,1),
+  strings.Replace(start,`"x":1,`,"",1),
+  strings.Replace(start,`"hp":4`,`"hp":0`,1),
+ } {
+  if err:=os.WriteFile(filepath.Join(dir,"campaign-start.json"),[]byte(bad),0600);err!=nil{t.Fatal(err)}
+  if _,err:=builder.Start(context.Background(),"alice","run-a");err==nil{t.Fatal("invalid seed accepted")}
+ }
+}
