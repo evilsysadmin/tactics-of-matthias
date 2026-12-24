@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - 'api/**'
+      - 'content/expeditions/**'
       - '.github/workflows/api.yml'
   push:
     branches: [main]
     paths:
       - 'api/**'
+      - 'content/expeditions/**'
       - '.github/workflows/api.yml'
 
 permissions:
@@ -62,3 +64,44 @@ jobs:
       - name: Reject reachable known Go vulnerabilities
         run: |
           "$(go env GOPATH)/bin/govulncheck" ./...
+
+  image-contracts:
+    name: Tactics isolated API image (AMD64 + ARM64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build native staging image without publication
+        run: |
+          docker buildx create --use --name tactics-contract-builder
+          docker buildx build --load --platform linux/amd64 \
+            --build-arg "TACTICS_SOURCE_SHA=$GITHUB_SHA" -f api/Dockerfile -t tactics-ci:native .
+          test "$(docker image inspect tactics-ci:native --format '{{.Architecture}}')" = amd64
+          test "$(docker image inspect tactics-ci:native --format '{{.Config.User}}')" = 65532:65532
+          test "$(docker image inspect tactics-ci:native --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+      - name: Verify baked authored world as unprivileged user without network or secrets
+        run: |
+          set -euo pipefail
+          docker run --rm --network none --read-only --cap-drop ALL \
+            --security-opt no-new-privileges tactics-ci:native check-package 2>&1 | tee /tmp/tactics-image-check.log
+          grep -F "TACTICS_IMAGE_CONTENT_OK source_sha=$GITHUB_SHA" /tmp/tactics-image-check.log
+          if docker run --rm --network none --read-only --cap-drop ALL tactics-ci:native; then
+            echo 'Server unexpectedly started without staging credentials' >&2
+            exit 1
+          fi
+          if docker run --rm --network none --read-only --cap-drop ALL \
+            -e TACTICS_BUILD_SHA=0000000000000000000000000000000000000000 \
+            tactics-ci:native check-package; then
+            echo 'Package check accepted an incorrect revision' >&2
+            exit 1
+          fi
+      - name: Cross-build exact A1 ARM64 image without publication
+        run: |
+          docker buildx build --load --platform linux/arm64 \
+            --build-arg "TACTICS_SOURCE_SHA=$GITHUB_SHA" -f api/Dockerfile -t tactics-ci:arm64 .
+          test "$(docker image inspect tactics-ci:arm64 --format '{{.Architecture}}')" = arm64
+          test "$(docker image inspect tactics-ci:arm64 --format '{{.Config.User}}')" = 65532:65532
+          test "$(docker image inspect tactics-ci:arm64 --format '{{index .Config.Labels "org.opencontainers.image.revision"}}')" = "$GITHUB_SHA"
+          echo "TACTICS_ARM64_IMAGE_BUILT source_sha=$GITHUB_SHA"

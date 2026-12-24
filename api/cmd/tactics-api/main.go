@@ -95,19 +95,39 @@ func runtimeHTTP(game http.Handler,source string,ping func(context.Context)error
  return mux
 }
 
+// Read-only package admission. The same content preflight is required at
+// real startup; this operation never opens a listener, DB or Identity.
+func authoredContent(ctx context.Context,root string)(*tacticscatalog.Directory,*tacticsengine.CampaignStarter,*tacticsengine.BasicEffects,error){
+ catalog,err:=tacticscatalog.NewDirectory(root)
+ if err!=nil{return nil,nil,nil,errors.New("authored expedition unavailable")}
+ failed:=func(err error)(*tacticscatalog.Directory,*tacticsengine.CampaignStarter,*tacticsengine.BasicEffects,error){
+  catalog.Close();return nil,nil,nil,err
+ }
+ starter,err:=tacticsengine.NewCampaignStarter(catalog)
+ if err!=nil{return failed(errConfig)}
+ sample,err:=starter.Start(ctx,"00000000-0000-4000-8000-000000000001","preflight-only")
+ if err!=nil{return failed(errors.New("authored expedition failed preflight"))}
+ effects,err:=tacticsengine.NewBasicEffects(catalog,nil);if err!=nil{return failed(errConfig)}
+ if _,_,err:=effects.AttackProfiles(ctx,sample);err!=nil{return failed(errors.New("authored combat rules failed preflight"))}
+ return catalog,starter,effects,nil
+}
+func checkPackage()error{
+ source,root:=os.Getenv("TACTICS_BUILD_SHA"),os.Getenv("TACTICS_CONTENT_ROOT")
+ if os.Getenv("ENVIRONMENT")!="staging"||!exactSHA.MatchString(source)||source!=buildSHA||
+   !filepath.IsAbs(root)||filepath.Clean(root)!=root{return errConfig}
+ ctx,cancel:=context.WithTimeout(context.Background(),5*time.Second);defer cancel()
+ catalog,_,_,err:=authoredContent(ctx,root);if err!=nil{return err}
+ defer catalog.Close()
+ log.Printf("TACTICS_IMAGE_CONTENT_OK source_sha=%s",source)
+ return nil
+}
+
 func run()error{
  c,err:=configuration(os.Getenv);if err!=nil||buildSHA!=c.source{return errConfig}
  ctx,stop:=signal.NotifyContext(context.Background(),os.Interrupt,syscall.SIGTERM);defer stop()
  startup,cancel:=context.WithTimeout(ctx,15*time.Second);defer cancel()
- catalog,err:=tacticscatalog.NewDirectory(c.content)
- if err!=nil{return errors.New("authored expedition unavailable")};defer catalog.Close()
- starter,err:=tacticsengine.NewCampaignStarter(catalog);if err!=nil{return errConfig}
- // Pure authored-content readiness proof. No user/account or run creation
- // occurs; startup cannot manufacture a world if content/rules are absent.
- sample,err:=starter.Start(startup,"00000000-0000-4000-8000-000000000001","preflight-only")
- if err!=nil{return errors.New("authored expedition failed preflight")}
- effects,err:=tacticsengine.NewBasicEffects(catalog,nil);if err!=nil{return errConfig}
- if _,_,err:=effects.AttackProfiles(startup,sample);err!=nil{return errors.New("authored combat rules failed preflight")}
+ catalog,starter,effects,err:=authoredContent(startup,c.content)
+ if err!=nil{return err};defer catalog.Close()
  engine,err:=tacticsengine.New(effects);if err!=nil{return errConfig}
  verifier,err:=identityauth.NewStagingVerifier("staging",c.credential);if err!=nil{return errConfig}
  client,err:=mongo.Connect(options.Client().ApplyURI(c.uri).SetServerSelectionTimeout(4*time.Second).SetConnectTimeout(4*time.Second))
@@ -137,4 +157,12 @@ func run()error{
   return errors.New("Tactics staging listener unavailable")
  }
 }
-func main(){if err:=run();err!=nil{log.Print(err.Error());os.Exit(1)}}
+func main(){
+ var err error
+ switch {
+ case len(os.Args)==1:err=run()
+ case len(os.Args)==2&&os.Args[1]=="check-package":err=checkPackage()
+ default:err=errors.New("invalid Tactics API command")
+ }
+ if err!=nil{log.Print(err.Error());os.Exit(1)}
+}

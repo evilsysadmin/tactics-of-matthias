@@ -7,6 +7,7 @@ import (
  "errors"
  "net/http"
  "net/http/httptest"
+ "path/filepath"
  "strings"
  "testing"
 )
@@ -36,4 +37,15 @@ func TestRuntimeRoutesDoNotLeakOrAdvertiseReadinessOnFailure(t *testing.T){
  }
  w:=httptest.NewRecorder();h.ServeHTTP(w,httptest.NewRequest("GET","/api/release",nil))
  if !strings.Contains(w.Body.String(),strings.Repeat("b",40))||!strings.Contains(w.Body.String(),"staging"){t.Fatal("release identity missing")}
+}
+
+func TestPackageAdmissionUsesRealAuthoredWorldAndExactBuiltRevision(t *testing.T){
+ root,err:=filepath.Abs("../../../content/expeditions/archivo-sellado");if err!=nil{t.Fatal(err)}
+ old:=buildSHA;buildSHA=strings.Repeat("a",40);t.Cleanup(func(){buildSHA=old})
+ t.Setenv("ENVIRONMENT","staging");t.Setenv("TACTICS_BUILD_SHA",buildSHA);t.Setenv("TACTICS_CONTENT_ROOT",root)
+ if err:=checkPackage();err!=nil{t.Fatal(err)}
+ t.Setenv("TACTICS_BUILD_SHA",strings.Repeat("b",40))
+ if err:=checkPackage();err==nil{t.Fatal("incorrect source revision admitted")}
+ t.Setenv("TACTICS_BUILD_SHA",buildSHA);t.Setenv("TACTICS_CONTENT_ROOT",t.TempDir())
+ if err:=checkPackage();err==nil{t.Fatal("missing authored content admitted")}
 }
