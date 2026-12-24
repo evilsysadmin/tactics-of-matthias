@@ -143,6 +143,7 @@ func TestAuthoredExpeditionThroughHTTPAndMongo(t *testing.T){
   run,ok,err=store.Load(context.Background(),owner,run.ID)
   if err!=nil||!ok||run.WorldVersion!=oldVersion+1{t.Fatal("authored checkpoint missing")}
   s,_,err:=tacticsengine.DecodeState(run);if err!=nil{t.Fatal(err)}
+  if !reflect.DeepEqual(s.PartyMaxHP,map[string]int{"matthias":7,"rook":10,"bishop":6,"knight":8}){t.Fatal("authored max HP lost during checkpoint")}
   for _,id:=range s.EngagedEnemyIDs{encountered[id]=true}
  }
  if run.Status!="completed"||!encountered["centinela"]||!encountered["custodio"]{

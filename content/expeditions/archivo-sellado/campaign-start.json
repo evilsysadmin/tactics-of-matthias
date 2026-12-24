@@ -13,6 +13,7 @@
     "turnPhase": "party",
     "direction": 1,
     "turns": 0,
+    "partyMaxHp": {"matthias": 7, "rook": 10, "bishop": 6, "knight": 8},
     "party": [
       {"id": "matthias", "hp": 7},
       {"id": "rook", "hp": 10},

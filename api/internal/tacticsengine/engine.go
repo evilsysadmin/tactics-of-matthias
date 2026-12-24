@@ -42,6 +42,7 @@ type StateV1 struct{
  Direction int `json:"direction,omitempty"`
  Flags map[string]bool `json:"flags,omitempty"`
  Party []tacticsrules.PartyMember `json:"party"`
+ PartyMaxHP map[string]int `json:"partyMaxHp,omitempty"`
  PartyPositions map[string]tacticsrules.Cell `json:"partyPositions,omitempty"`
  Enemies []tacticsrules.Enemy `json:"enemies"`
  // This server-persisted encounter subset is not supplied by HTTP actions.
@@ -155,7 +156,12 @@ func DecodeState(run tacticsapi.Run)(StateV1,tacticsrules.Snapshot,error){
  unique:=map[string]bool{}
  occupied:=map[tacticsrules.Cell]bool{}
  aliveParty:=0
+ if state.PartyMaxHP!=nil&&len(state.PartyMaxHP)!=len(state.Party){return zero,tacticsrules.Snapshot{},ErrCorruptRun}
  for _,member:=range state.Party{
+  if state.PartyMaxHP!=nil {
+   cap,ok:=state.PartyMaxHP[member.ID]
+   if !ok||cap<1||member.HP>cap{return zero,tacticsrules.Snapshot{},ErrCorruptRun}
+  }
   if member.ID=="" || member.HP<0 || unique["party:"+member.ID]{
    return zero,tacticsrules.Snapshot{},ErrCorruptRun
   }
@@ -258,7 +264,7 @@ func validNext(before,next tacticsapi.Run)error{
  }
  if next.Status!="active"&&next.Status!="defeated"&&next.Status!="completed"{return ErrInvalidOutcome}
  prior,_,err:=DecodeState(before);if err!=nil{return ErrInvalidOutcome}
- state,_,err:=DecodeState(next);if err!=nil||state.Objective!=prior.Objective{return ErrInvalidOutcome}
+ state,_,err:=DecodeState(next);if err!=nil||state.Objective!=prior.Objective||!reflect.DeepEqual(state.PartyMaxHP,prior.PartyMaxHP){return ErrInvalidOutcome}
  if next.Status=="completed"&&prior.Objective!=BasicObjective{return ErrInvalidOutcome}
  if bytes.Equal(before.State,next.State) && before.MapID==next.MapID{
   return ErrInvalidOutcome

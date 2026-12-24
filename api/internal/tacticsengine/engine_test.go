@@ -204,3 +204,24 @@ func TestOrdinaryActionsCannotReplaceAuthoredMapOrRevision(t *testing.T){
   })
  }
 }
+
+func TestAuthoredMaxHPStaysBoundToRosterAcrossTurns(t *testing.T){
+ run:=savedRun()
+ state,_,err:=DecodeState(run);if err!=nil{t.Fatal(err)}
+ state.PartyMaxHP=map[string]int{"matthias":7,"rook":10,"bishop":6,"knight":8}
+ set:=func(s StateV1) tacticsapi.Run{r:=run;r.State,_=json.Marshal(s);return r}
+ baseline:=set(state)
+ if _,_,err:=DecodeState(baseline);err!=nil{t.Fatal(err)}
+ for _,maxima:=range []map[string]int{
+  {"matthias":6,"rook":10,"bishop":6,"knight":8},
+  {"matthias":7,"rook":10,"bishop":6,"unknown":8},
+  {"matthias":7,"rook":10,"bishop":6},
+ }{
+  candidate:=state;candidate.PartyMaxHP=maxima
+  if _,_,err:=DecodeState(set(candidate));!errors.Is(err,ErrCorruptRun){t.Fatal("invalid max HP accepted")}
+ }
+ next:=state;next.X=2
+ next.PartyMaxHP=map[string]int{"matthias":8,"rook":10,"bishop":6,"knight":8}
+ changed:=set(next);changed.WorldVersion++
+ if !errors.Is(validNext(baseline,changed),ErrInvalidOutcome){t.Fatal("ordinary turn replaced authored max HP")}
+}

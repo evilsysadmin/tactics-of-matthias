@@ -176,3 +176,29 @@ test('server-confirmed terminal result is shown without exposing internal errors
   assert.equal(find(root, 'tactics-app__retry').hidden, true);
   app.dispose();
 });
+
+test('explicit server mode displays confirmed roster and exposes wait only when offered', async () => {
+  const { root } = createDocument();
+  let callback, waits=0;
+  const session={party:[{id:'rook',hp:6,maxHp:10},{id:'bishop',hp:0,maxHp:6}],
+    frame:{selectedMemberId:'rook'},actions:[{kind:'wait',memberId:'rook'}]};
+  const app=mountTacticsAppShell({root,serverAuthoritative:true,
+    loadAuthorizedWorld:async()=>({}),commitTransition:async()=>({}),
+    hostFactory({onStatus}){
+      callback=onStatus;
+      return {async start(){callback({kind:'ready',session});return true;},
+        dispatchAction(action){assert.deepEqual(action,{kind:'wait'});waits++;},dispose(){}};
+    }});
+  await app.start();
+  const roster=find(root,'tactics-app__roster'),wait=find(root,'tactics-app__wait');
+  assert.equal(roster.hidden,false);
+  assert.equal(roster.children[0].textContent,'Hildegard · 6/10 PV');
+  assert.equal(roster.children[0].dataset.active,'true');
+  assert.equal(roster.children[1].dataset.fallen,'true');
+  wait.click();assert.equal(waits,1);
+  callback({kind:'submitting',session});
+  assert.equal(wait.disabled,true);wait.click();assert.equal(waits,1);
+  callback({kind:'ready',session:{...session,actions:[]}});
+  assert.equal(wait.hidden,true);
+  app.dispose();
+});
