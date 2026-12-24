@@ -11,6 +11,7 @@ import (
  "errors"
  "net/http"
  "net/http/httptest"
+ "reflect"
  "path/filepath"
  "strings"
  "testing"
@@ -124,6 +125,15 @@ func TestAuthoredExpeditionThroughHTTPAndMongo(t *testing.T){
  encountered:=map[string]bool{}
  for i:=0;i<160&&run.Status=="active";i++{
   action:=chooseExpeditionAction(t,run,effects,combat)
+  bootstrap:=expeditionRequest(h,"GET",route+"/bootstrap",token,nil)
+  var projected struct{Legal *tacticsapi.LegalActions `json:"legalActions"`}
+  if bootstrap.Code!=200||json.Unmarshal(bootstrap.Body.Bytes(),&projected)!=nil||projected.Legal==nil||
+   projected.Legal.MemberID!=action.MemberID{t.Fatal("authenticated projection missing for actual authored world")}
+  allowed:=action.Kind=="wait"&&projected.Legal.Wait
+  for _,candidate:=range append(projected.Legal.Moves,projected.Legal.Attacks...){
+   if reflect.DeepEqual(candidate,action){allowed=true;break}
+  }
+  if !allowed{t.Fatalf("server did not offer actual legal action %s",action.Kind)}
   oldVersion:=run.WorldVersion
   body:=map[string]any{"expectedWorldVersion":oldVersion,"action":action}
   result:=expeditionRequest(h,"POST",route+"/actions",token,body)

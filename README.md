@@ -304,3 +304,13 @@ Un fallo temporal de Identity devuelve 503, no 401 de relogin. Puerto privado
 8080 y rutas health/ready/release, sin publicar DNS, abrir CORS ni copiar
 credenciales. La infraestructura y el frontend deben conectarse por el
 contrato de staging revisado; esta implementación no es un despliegue.
+
+### Proyección autoritativa de acciones para el navegador
+
+Las respuestas autenticadas de juego activo incluyen `legalActions`: actor
+actual, destino de movimiento, objetivos de ataque y permiso de pasar.
+No es estado persistido ni una predicción de JavaScript; el mismo motor
+revalida el comando con versión exacta. La API construye y comprueba la
+proyección del resultado antes del CAS. Las partidas terminales no ofrecen
+acciones. La prueba de la expedición authored comprueba que cada comando
+del recorrido HTTP estaba efectivamente ofrecido por el mundo confirmado.
