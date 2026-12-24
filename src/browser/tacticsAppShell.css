@@ -28,3 +28,11 @@
   .tactics-app__subtitle { font-size: .85rem; }
 }
 @media (prefers-reduced-motion: reduce) { .tactics-app * { transition: none !important; } }
+.tactics-app__roster { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin: 8px 0; }
+.tactics-app__roster[hidden], .tactics-app__wait[hidden] { display: none; }
+.tactics-app__member { color: #b4bdc5; background: #192129; padding: 6px 9px; border: 1px solid #46515a; border-radius: 6px; font-size: .82rem; }
+.tactics-app__member[data-active="true"] { border-color: #c6ad79; color: #f2e4c2; }
+.tactics-app__member[data-fallen="true"] { text-decoration: line-through; opacity: .7; }
+.tactics-app__wait { border: 1px solid #c6ad79; background: #2e2a23; color: #f2e4c2; padding: 9px 20px; border-radius: 6px; cursor: pointer; margin: 6px; }
+.tactics-app__wait:disabled { opacity: .5; cursor: default; }
+.tactics-app__wait:focus-visible { outline: 3px solid #e2c68b; outline-offset: 3px; }

@@ -1,10 +1,14 @@
 import { createTacticsGameHost } from './tacticsGameHost.js';
+import { createServerTacticsGameHost } from './tacticsServerHost.js';
+
+const PARTY_NAMES = Object.freeze({ matthias: 'Matthias', rook: 'Hildegard', bishop: 'Aziz', knight: 'Faust' });
 
 // The UI is intentionally provider-neutral. No hardcoded login, test world,
 // injected public credentials, or magical "play offline" fallback.
 export function mountTacticsAppShell({
   root, loadAuthorizedWorld, ports, commitTransition,
-  hostFactory = createTacticsGameHost,
+  serverAuthoritative = false,
+  hostFactory = serverAuthoritative ? createServerTacticsGameHost : createTacticsGameHost,
 } = {}) {
   const doc = root?.ownerDocument;
   if (!doc || typeof doc.createElement !== 'function'
@@ -37,7 +41,13 @@ export function mountTacticsAppShell({
   const retry = node('button', 'tactics-app__retry', 'Reintentar conexión');
   retry.type = 'button';
   retry.hidden = true;
-  statusPanel.append(statusTitle, statusDescription, retry);
+  const roster = node('div', 'tactics-app__roster');
+  roster.setAttribute('aria-label', 'Compañía');
+  roster.hidden = true;
+  const wait = node('button', 'tactics-app__wait', 'Pasar turno');
+  wait.type = 'button';
+  wait.hidden = true;
+  statusPanel.append(statusTitle, statusDescription, roster, wait, retry);
   layout.append(header, stage, statusPanel);
   root.replaceChildren(layout);
 
@@ -46,12 +56,25 @@ export function mountTacticsAppShell({
   let state = 'idle';
   let startInFlight = null;
 
-  const status = ({ kind, error = null, runStatus = null }) => {
+  const status = ({ kind, error = null, runStatus = null, session = null }) => {
     if (disposed) return;
     state = kind;
     layout.dataset.state = kind;
     retry.hidden = kind !== 'error';
     retry.disabled = kind !== 'error';
+    if (serverAuthoritative) {
+      roster.hidden = !session?.party?.length;
+      roster.replaceChildren(...(session?.party || []).map(member => {
+        const name = Object.hasOwn(PARTY_NAMES, member.id) ? PARTY_NAMES[member.id] : member.id;
+        const card = node('span', 'tactics-app__member',
+          name + ' · ' + member.hp + '/' + member.maxHp + ' PV');
+        card.dataset.active = String(session.frame?.selectedMemberId === member.id);
+        card.dataset.fallen = String(member.hp === 0);
+        return card;
+      }));
+      wait.hidden = !session?.actions?.some(action => action.kind === 'wait');
+      wait.disabled = kind !== 'ready';
+    }
     if (kind === 'idle') {
       statusTitle.textContent = 'Sala táctica lista para conectar';
       statusDescription.textContent = 'La partida se abrirá tras validar tu sesión.';
@@ -61,6 +84,9 @@ export function mountTacticsAppShell({
     } else if (kind === 'ready') {
       statusTitle.textContent = 'Tablero preparado';
       statusDescription.textContent = 'Las jugadas se validan y confirman en el servidor.';
+    } else if (kind === 'submitting') {
+      statusTitle.textContent = 'Confirmando jugada…';
+      statusDescription.textContent = 'Esperando el resultado del servidor.';
     } else if (kind === 'finished') {
       statusTitle.textContent = runStatus === 'defeated'
         ? 'La compañía ha caído'
@@ -72,19 +98,20 @@ export function mountTacticsAppShell({
       statusDescription.textContent =
         'El juego independiente aún no tiene integración autorizada. El modo actual sigue en Chronicles.';
     } else {
-      statusTitle.textContent = 'No se pudo abrir la expedición';
+      statusTitle.textContent = session ? 'No se pudo confirmar la jugada' : 'No se pudo abrir la expedición';
       // Never echo a server stack, token, URL or untrusted exception text.
       statusDescription.textContent = [401, 403].includes(error?.status)
         ? 'Tu sesión no está autorizada. Accede de nuevo a ShadowOps.'
-        : 'No hay ningún mundo de sustitución. Comprueba la conexión y vuelve a intentarlo.';
+        : session ? 'Vuelve a conectar para recuperar el último checkpoint confirmado.'
+          : 'No hay ningún mundo de sustitución. Comprueba la conexión y vuelve a intentarlo.';
     }
   };
 
   const available = typeof loadAuthorizedWorld === 'function'
     && typeof commitTransition === 'function'
-    && typeof ports?.hydrateState === 'function'
-    && typeof ports?.projectScene === 'function'
-    && Boolean(ports?.actionPorts);
+    && (serverAuthoritative || (typeof ports?.hydrateState === 'function'
+      && typeof ports?.projectScene === 'function'
+      && Boolean(ports?.actionPorts)));
 
   if (available) {
     try {
@@ -118,7 +145,11 @@ export function mountTacticsAppShell({
   const retryClick = () => {
     void start().catch(error => status({ kind: 'error', error }));
   };
+  const waitClick = () => {
+    if (!wait.disabled && !wait.hidden) void host?.dispatchAction({ kind: 'wait' });
+  };
   retry.addEventListener('click', retryClick);
+  wait.addEventListener('click', waitClick);
   status({ kind: host ? 'idle' : 'unavailable' });
 
   const dispose = () => {
@@ -126,6 +157,7 @@ export function mountTacticsAppShell({
     disposed = true;
     host?.dispose();
     retry.removeEventListener('click', retryClick);
+    wait.removeEventListener('click', waitClick);
     if (root.firstChild === layout) root.replaceChildren();
     state = 'disposed';
   };

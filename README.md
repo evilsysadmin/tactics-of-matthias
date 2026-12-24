@@ -314,3 +314,13 @@ revalida el comando con versión exacta. La API construye y comprueba la
 proyección del resultado antes del CAS. Las partidas terminales no ofrecen
 acciones. La prueba de la expedición authored comprueba que cada comando
 del recorrido HTTP estaba efectivamente ofrecido por el mundo confirmado.
+
+### Confirmed browser host
+
+The explicit server-authoritative shell mode consumes the API's committed
+world and legal action list, renders real party HP/cells, exposes the current
+actor and the server-offered wait/move/attack intents, and never predicts a turn.
+After an ambiguous write it stops accepting commands until authorized bootstrap.
+The authored campaign persists maximum HP separately from current HP; subsequent
+transitions cannot replace that baseline. This does not yet activate a browser
+session exchange, protected origin route or staging deployment.
