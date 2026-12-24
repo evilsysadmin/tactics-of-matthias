@@ -8,13 +8,16 @@ import (
  "bytes"
  "context"
  "errors"
+ "net/http"
  "net/http/httptest"
  "os"
  "os/exec"
  "path/filepath"
  "testing"
+ "strings"
  "time"
 
+ "github.com/evilsysadmin/tactics-of-matthias/api/internal/originauth"
  "github.com/evilsysadmin/tactics-of-matthias/api/internal/tacticsapi"
  "github.com/evilsysadmin/tactics-of-matthias/api/internal/tacticscatalog"
  "github.com/evilsysadmin/tactics-of-matthias/api/internal/tacticsengine"
@@ -45,12 +48,21 @@ func TestProtectedBrowserAgainstAuthoredAPIAndMongo(t *testing.T){
  engine,err:=tacticsengine.New(effects);if err!=nil{t.Fatal(err)}
  handler,err:=tacticsapi.NewCampaignHandler(browserIntegrationAuth{owner,token},store,engine,starter)
  if err!=nil{t.Fatal(err)}
- server:=httptest.NewServer(handler);defer server.Close()
+ fixtureProof:="soc1_"+strings.Repeat("Q",43)
+ protected,err:=originauth.New(handler,fixtureProof,time.Now);if err!=nil{t.Fatal(err)}
+ server:=httptest.NewServer(protected);defer server.Close()
+ // Even a synthetic valid bearer cannot bypass the private origin receipt.
+ denied,err:=http.NewRequest(http.MethodPost,server.URL+"/api/tactics/runs",strings.NewReader(`{"requestId":"0123456789abcdef0123456789abcdef"}`))
+ if err!=nil{t.Fatal(err)}
+ denied.Header.Set("Authorization","Bearer "+token);denied.Header.Set("Content-Type","application/json")
+ response,err:=http.DefaultClient.Do(denied);if err!=nil{t.Fatal(err)}
+ response.Body.Close()
+ if response.StatusCode!=403||response.Header.Get("X-ShadowOps-Tactics-Origin-Error")!="proof"{t.Fatal("unsigned origin accepted")}
  ctx,cancel:=context.WithTimeout(context.Background(),100*time.Second);defer cancel()
  cmd:=exec.CommandContext(ctx,"node","scripts/ci-browser-smoke.mjs")
  cmd.Dir=root
  cmd.Env=append(os.Environ(),"TACTICS_TEST_API_URL="+server.URL,"TACTICS_TEST_OWNER="+owner,
-  "TACTICS_TEST_TOKEN="+token)
+  "TACTICS_TEST_TOKEN="+token,"TACTICS_TEST_ORIGIN_PROOF="+fixtureProof)
  output,err:=cmd.CombinedOutput()
  if err!=nil{t.Fatalf("real browser smoke failed: %v\n%s",err,output)}
  if !bytes.Contains(output,[]byte("TACTICS_BROWSER_MONGO_OK")){t.Fatal("browser checkpoint proof absent")}

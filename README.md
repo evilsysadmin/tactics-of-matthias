@@ -367,3 +367,15 @@ de GitHub vinculada al repositorio, workflow y SHA. Un PR o SHA obsoleto no
 publica. No hay etiqueta latest, secreto de Cloudflare/OCI, ni acceso a
 Mongo real: Infra debe admitir el digest y los permisos del runtime por
 separado antes de cualquier rollout.
+
+### Límite privado Worker → API
+
+El runtime de staging comprueba el recibo HMAC de origen del Worker
+(credencial de servicio **ya existente** para la audiencia, dominio separado,
+timestamp, método, ruta y hashes del JWT y del cuerpo) **antes** del
+handler autenticado. La prueba no sustituye al JWT firmado, verificación
+de sesión, propietario ni CAS. Una petición directa al túnel, aunque
+presente un bearer, no puede jugar sin una prueba de origen. El smoke
+Chromium/Go/Mongo utiliza el mismo middleware y firma de prueba y verifica
+que un bearer sin recibo recibe 403; no hay credencial adicional ni bypass
+de runtime. Los health/ready/release permanecen en la red privada de A1.

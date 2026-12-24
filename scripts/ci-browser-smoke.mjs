@@ -1,6 +1,7 @@
 // Test-only protected edge adapter: actual dist, real Chromium, actual Go
 // handler and real disposable Mongo. No live site or real user session.
 import { chromium } from 'playwright';
+import { createHash, createHmac } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
@@ -13,6 +14,13 @@ const ID = 'https://id-staging.shadowops.dpdns.org';
 const API = new URL(process.env.TACTICS_TEST_API_URL);
 const OWNER = process.env.TACTICS_TEST_OWNER;
 const TOKEN = process.env.TACTICS_TEST_TOKEN;
+const ORIGIN_PROOF = process.env.TACTICS_TEST_ORIGIN_PROOF;
+assert.match(ORIGIN_PROOF,/^soc1_[A-Za-z0-9_-]{43}$/);
+function originReceipt(method,path,body){
+ const now=Math.floor(Date.now()/1000),hash=value=>createHash('sha256').update(value).digest('hex');
+ const message=['shadowops:tactics:private-origin:v1',String(now),method,path,hash(TOKEN),hash(body)].join('\n');
+ return 'v1.'+now+'.'+createHmac('sha256',ORIGIN_PROOF).update(message).digest('hex');
+}
 assert.equal(API.protocol, 'http:');
 assert.equal(API.hostname, '127.0.0.1');
 assert.match(OWNER, /^[a-f0-9-]{36}$/);
@@ -55,9 +63,11 @@ async function isolatedContext(viewport){
       if(url.pathname.endsWith('/actions'))mutations++;
       if(url.pathname==='/api/tactics/runs')bootstraps++;
       // Forward exact allowlisted path/body to real Go HTTP handler.
+      const body=request.postData()||'';
       const res=await fetch(API.origin+url.pathname,{method:request.method(),
-        headers:{Authorization:'Bearer '+TOKEN,'Content-Type':'application/json'},
-        ...(request.postData()?{body:request.postData()}:{}),redirect:'error'});
+        headers:{Authorization:'Bearer '+TOKEN,'Content-Type':'application/json',
+          'X-ShadowOps-Tactics-Origin':originReceipt(request.method(),url.pathname,body)},
+        ...(body?{body}:{}),redirect:'error'});
       return route.fulfill({status:res.status,contentType:res.headers.get('content-type')||'application/json',
         body:Buffer.from(await res.arrayBuffer())});
     }
