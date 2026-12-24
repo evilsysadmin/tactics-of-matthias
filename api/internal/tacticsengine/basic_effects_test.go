@@ -99,3 +99,15 @@ func TestBasicWaitConsumesExactlyOneActionAndEnemyResponse(t *testing.T){
   state.Enemies[0].HP!=2||state.Enemies[1].HP!=2{t.Fatalf("invalid wait result %+v",state)}
  if _,err:=e.Apply(context.Background(),run,tacticsapi.Action{Kind:"wait",MemberID:"wrong"});err==nil{t.Fatal("unowned actor waited")}
 }
+
+func TestBasicProjectionFollowsCommittedActorAndEnemyRoster(t *testing.T){
+ run,c:=basicRun(t,8);e:=basicEngine(t,c)
+ legal,err:=e.LegalActions(context.Background(),run)
+ if err!=nil||legal.MemberID!="matthias"||len(legal.Attacks)!=2||!legal.Wait{t.Fatalf("bad initial projection %+v %v",legal,err)}
+ next,err:=e.Apply(context.Background(),run,attackEnemy("a"));if err!=nil{t.Fatal(err)}
+ legal,err=e.LegalActions(context.Background(),next)
+ if err!=nil||len(legal.Attacks)!=1||legal.Attacks[0].EnemyID!="b"{t.Fatalf("dead target still offered %+v %v",legal,err)}
+ done,err:=e.Apply(context.Background(),next,attackEnemy("b"));if err!=nil{t.Fatal(err)}
+ legal,err=e.LegalActions(context.Background(),done)
+ if err!=nil||legal!=nil{t.Fatal("terminal world had an action projection")}
+}

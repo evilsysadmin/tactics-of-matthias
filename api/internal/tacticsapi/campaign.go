@@ -80,7 +80,9 @@ func (h *Handler) createCampaign(w http.ResponseWriter,r *http.Request) {
         if !validRun(run)||run.Owner!=owner||run.ID!=id {
             problem(w,http.StatusServiceUnavailable,"Invalid stored Tactics run");return
         }
-        writeJSON(w,code,struct{Source string `json:"source"`; Run}{Source:"remote",Run:run})
+        response,err:=h.projectWorld(r.Context(),run)
+        if err!=nil{problem(w,http.StatusServiceUnavailable,"Tactics scene unavailable");return}
+        writeJSON(w,code,response)
     }
     current,found,err:=h.campaignStore.Load(r.Context(),owner,id)
     if err!=nil {problem(w,http.StatusServiceUnavailable,"Tactics storage unavailable");return}
@@ -90,9 +92,11 @@ func (h *Handler) createCampaign(w http.ResponseWriter,r *http.Request) {
         initial.Status!="active"||!validRun(initial) {
         problem(w,http.StatusServiceUnavailable,"Campaign unavailable");return
     }
+    response,err:=h.projectWorld(r.Context(),initial)
+    if err!=nil{problem(w,http.StatusServiceUnavailable,"Tactics scene unavailable");return}
     created,err:=h.campaignStore.InsertNew(r.Context(),owner,initial)
     if err!=nil {problem(w,http.StatusServiceUnavailable,"Tactics storage unavailable");return}
-    if created {respond(initial,http.StatusCreated);return}
+    if created {writeJSON(w,http.StatusCreated,response);return}
     // Race or replay after a successful insert: only an owner-scoped
     // read of the original persisted world can satisfy the request.
     current,found,err=h.campaignStore.Load(r.Context(),owner,id)

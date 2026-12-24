@@ -68,6 +68,14 @@ func(e *Engine)SupportsWait()bool{
  return ok
 }
 var _ tacticsapi.Engine=(*Engine)(nil)
+var _ tacticsapi.ActionProjector=(*Engine)(nil)
+func(e *Engine) LegalActions(ctx context.Context,run tacticsapi.Run)(*tacticsapi.LegalActions,error){
+ if e==nil||e.effects==nil{return nil,ErrCorruptRun}
+ if run.Status!="active"{return nil,nil}
+ projection,ok:=e.effects.(tacticsapi.ActionProjector)
+ if !ok{return nil,nil}
+ return projection.LegalActions(ctx,run)
+}
 
 func New(effects Effects)(*Engine,error){
  if effects==nil{return nil,errors.New("real Tactics gameplay effects resolver is required")}

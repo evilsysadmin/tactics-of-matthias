@@ -169,10 +169,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
     // Terminal runs are owned historical records: bootstrapping them is
     // read-only and must remain possible after defeat or completion.
     if method == http.MethodGet {
-        writeJSON(w, http.StatusOK, struct {
-            Source string `json:"source"`
-            Run
-        }{Source: "remote", Run: run})
+        response,err:=h.projectWorld(r.Context(),run)
+        if err!=nil{problem(w,http.StatusServiceUnavailable,"Tactics scene unavailable");return}
+        writeJSON(w,http.StatusOK,response)
         return
     }
     if run.Status != "active" {
@@ -210,11 +209,12 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
         next.WorldVersion != run.WorldVersion+1 || !validRun(next) {
         problem(w, http.StatusServiceUnavailable, "Invalid Tactics engine result"); return
     }
+    // A complete response must also have a valid next-scene projection.
+    // Reject a failed projection before writing the authoritative checkpoint.
+    response,err:=h.projectWorld(r.Context(),next)
+    if err!=nil{problem(w,http.StatusServiceUnavailable,"Tactics scene unavailable");return}
     saved, err := h.store.CompareAndSwap(r.Context(), owner, run.ID, run.WorldVersion, next)
     if err != nil { problem(w, http.StatusServiceUnavailable, "Tactics storage unavailable"); return }
     if !saved { problem(w, http.StatusConflict, "World version conflict"); return }
-    writeJSON(w, http.StatusOK, struct {
-        Source string `json:"source"`
-        Run
-    }{Source: "remote", Run: next})
+    writeJSON(w,http.StatusOK,response)
 }
