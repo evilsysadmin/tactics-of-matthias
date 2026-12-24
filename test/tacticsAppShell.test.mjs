@@ -202,3 +202,16 @@ test('explicit server mode displays confirmed roster and exposes wait only when 
   assert.equal(wait.hidden,true);
   app.dispose();
 });
+
+test('reauthentication CTA is offered only for definitive authentication failure',()=>{
+  const {root}=createDocument();let notify;
+  const app=mountTacticsAppShell({root,serverAuthoritative:true,
+    loginURL:'https://id-staging.shadowops.dpdns.org/login?app=tactics',
+    loadAuthorizedWorld:async()=>({}),commitTransition:async()=>({}),
+    hostFactory({onStatus}){notify=onStatus;return {start:async()=>true,dispose(){}};}});
+  const login=find(root,'tactics-app__login');
+  notify({kind:'error',error:{status:503}});assert.equal(login.hidden,true);
+  notify({kind:'error',error:{status:401}});assert.equal(login.hidden,false);
+  assert.equal(login.attributes.href,'https://id-staging.shadowops.dpdns.org/login?app=tactics');
+  app.dispose();
+});

@@ -41,6 +41,9 @@ export function createServerTacticsGameHost({
       return true;
     } catch (error) {
       if (current(mine, signal)) {
+        // An explicitly denied/absent owner-scoped run must not remain
+        // visible after another account takes over the browser.
+        if ([401, 403, 404].includes(error?.status)) clear();
         busy = false; notify('error', error);
       }
       return false;

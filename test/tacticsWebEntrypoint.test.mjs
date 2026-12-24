@@ -12,6 +12,8 @@ test('standalone page mounts Tactics shell, no local game or fake identity', () 
   assert.match(html, /id="app"/);
   assert.match(html, /src="\/src\/browser\/main.js"/);
   assert.match(main, /mountTacticsAppShell\(\{ root \}\)/);
+  assert.match(main, /window\.location\.origin === TACTICS_STAGING_ORIGIN/);
+  assert.match(main, /createTacticsProtectedTransport/);
   assert.doesNotMatch(main, /loadAuthorizedWorld|fakeWorld|localStorage|chroniclesCreateRun|demoMap/);
   assert.match(main, /pagehide/);
 });

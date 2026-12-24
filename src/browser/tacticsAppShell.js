@@ -7,7 +7,7 @@ const PARTY_NAMES = Object.freeze({ matthias: 'Matthias', rook: 'Hildegard', bis
 // injected public credentials, or magical "play offline" fallback.
 export function mountTacticsAppShell({
   root, loadAuthorizedWorld, ports, commitTransition,
-  serverAuthoritative = false,
+  serverAuthoritative = false, loginURL = null,
   hostFactory = serverAuthoritative ? createServerTacticsGameHost : createTacticsGameHost,
 } = {}) {
   const doc = root?.ownerDocument;
@@ -47,7 +47,11 @@ export function mountTacticsAppShell({
   const wait = node('button', 'tactics-app__wait', 'Pasar turno');
   wait.type = 'button';
   wait.hidden = true;
-  statusPanel.append(statusTitle, statusDescription, roster, wait, retry);
+  const login = node('a', 'tactics-app__login', 'Entrar con ShadowOps ID');
+  login.hidden = true;
+  if (loginURL === 'https://id-staging.shadowops.dpdns.org/login?app=tactics')
+    login.setAttribute('href', loginURL);
+  statusPanel.append(statusTitle, statusDescription, roster, wait, retry, login);
   layout.append(header, stage, statusPanel);
   root.replaceChildren(layout);
 
@@ -62,6 +66,8 @@ export function mountTacticsAppShell({
     layout.dataset.state = kind;
     retry.hidden = kind !== 'error';
     retry.disabled = kind !== 'error';
+    login.hidden = !(kind === 'error' && [401, 403].includes(error?.status)
+      && loginURL === 'https://id-staging.shadowops.dpdns.org/login?app=tactics');
     if (serverAuthoritative) {
       roster.hidden = !session?.party?.length;
       roster.replaceChildren(...(session?.party || []).map(member => {
