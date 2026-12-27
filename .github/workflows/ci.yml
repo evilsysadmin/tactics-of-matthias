@@ -32,6 +32,7 @@ jobs:
     env:
       TACTICS_MONGO_INTEGRATION_URI: mongodb://127.0.0.1:27017/?directConnection=true
       GOTOOLCHAIN: local
+      VITE_SOURCE_SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -54,6 +55,8 @@ jobs:
           cache-dependency-path: api/go.sum
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      - name: Verify the optional update notice in Chromium
+        run: node scripts/player-notes-browser.mjs
       - name: Boot protected browser candidate in Chromium
         working-directory: api
         env:

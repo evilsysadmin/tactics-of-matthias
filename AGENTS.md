@@ -145,3 +145,7 @@
 - `StageEnemyNonAttack` must revalidate the private map revision and current enemy actor, apply only a legal one-cell move or wait, and advance initiative ONCE. Do not touch HP, grant a free attack, or accept client-selected AI/positions.
 - When the decision is `attack`, return `ErrEnemyAttackUnresolved` without changing run/version/cursor; do not grant a zero-damage fake hit or skip the enemy's rightful action.
 - Any successful stage still retains the old `worldVersion` and cannot become a CAS checkpoint until ALL Effects are implemented. Keep backend unavailable, no test-world runtime or Identity bypass.
+
+## Player-facing release notes
+
+- Add each player-visible change as a short Spanish entry to `src/browser/player-release-journal.json` with a new stable ID and kind `new`, `improvement`, or `fix`. Newest first, at most 12; never reuse an old ID. Keep credentials, account data, internal commit messages and infrastructure details out of the notes. CI stamps the exact staged candidate SHA; no production deployment.
