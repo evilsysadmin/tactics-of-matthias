@@ -1,4 +1,6 @@
 import './tacticsAppShell.css';
+import './playerReleaseNotes.css';
+import { mountReleaseNotice } from './playerReleaseNotes.js';
 import { mountTacticsAppShell } from './tacticsAppShell.js';
 import { createTacticsProtectedTransport, TACTICS_STAGING_ORIGIN, TACTICS_LOGIN } from './tacticsProtectedTransport.js';
 
@@ -10,5 +12,6 @@ const app = window.location.origin === TACTICS_STAGING_ORIGIN
   ? mountTacticsAppShell({ root, serverAuthoritative: true, loginURL: TACTICS_LOGIN,
       ...createTacticsProtectedTransport({ origin: window.location.origin }) })
   : mountTacticsAppShell({ root });
-window.addEventListener('pagehide', () => app.dispose(), { once: true });
+const disposeNotice = mountReleaseNotice({current: import.meta.env.VITE_SOURCE_SHA});
+window.addEventListener('pagehide', () => { disposeNotice(); app.dispose(); }, { once: true });
 void app.start();
