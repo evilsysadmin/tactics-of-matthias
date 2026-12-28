@@ -44,12 +44,15 @@ func TestPrivateOriginBeforeHandlerAndRetainExactBody(t *testing.T){
   func(r *http.Request){r.Method=http.MethodGet},
   func(r *http.Request){r.Header.Add(header,r.Header.Get(header))},
   func(r *http.Request){r.Header.Set("Content-Type","text/plain")},
+  func(r *http.Request){r.Header.Add("Content-Type","text/plain")},
+  func(r *http.Request){r.Header.Add("Authorization","Bearer "+token)},
+  func(r *http.Request){r.Header.Set(header,strings.Repeat(".",maxProof+1))},
  }{
   r:=signed("POST","/api/tactics/runs",body,stamp);mutate(r)
   w:=httptest.NewRecorder();h.ServeHTTP(w,r)
   if w.Code!=403||w.Header().Get("X-ShadowOps-Tactics-Origin-Error")!="proof"{t.Fatalf("denial %d %d",i,w.Code)}
  }
- for _,when:=range []string{"1699999969","1700000006"}{
+ for _,when:=range []string{"1699999969","1700000006","01700000000","+1700000000"}{
   w:=httptest.NewRecorder();h.ServeHTTP(w,signed("POST","/api/tactics/runs",body,when))
   if w.Code!=403{t.Fatalf("stale/future receipt %d",w.Code)}
  }
@@ -70,4 +73,31 @@ func TestAuthorizedExactRunRoutesAndInvalidConfig(t *testing.T){
   signed("POST","/api/tactics/runs/other/actions",body,stamp),signed("POST",id+"/actions",strings.Repeat("x",maxBody+1),stamp)}{
   w:=httptest.NewRecorder();h.ServeHTTP(w,r);if w.Code!=403{t.Fatalf("unsafe route %d",w.Code)}
  }
+}
+
+// Both allowed clock edges use the exact same Worker signing domain and body.
+// This protects rollback compatibility without creating or changing any run.
+func TestCanonicalProofLimitsAndClockEdges(t *testing.T){
+ calls:=0
+ h,err:=New(http.HandlerFunc(func(w http.ResponseWriter,r *http.Request){
+  calls++
+  data,err:=io.ReadAll(r.Body)
+  if err!=nil||len(data)!=int(r.ContentLength){t.Fatal("body not preserved")}
+  w.WriteHeader(http.StatusNoContent)
+ }),proof,now)
+ if err!=nil{t.Fatal(err)}
+ path:="/api/tactics/runs/run-"+strings.Repeat("a",64)+"/bootstrap"
+ for _,when:=range []string{"1699999970","1700000005"}{
+  for _,r:=range []*http.Request{signed("GET",path,"",when),signed("POST","/api/tactics/runs",strings.Repeat("x",maxBody),when)}{
+   if len(r.Header.Get(header))>maxProof{t.Fatal("valid receipt exceeds limit")}
+   w:=httptest.NewRecorder();h.ServeHTTP(w,r)
+   if w.Code!=http.StatusNoContent{t.Fatalf("valid compatible receipt rejected: %d",w.Code)}
+  }
+ }
+ if calls!=4{t.Fatalf("expected four accepted requests, got %d",calls)}
+ for _,r:=range []*http.Request{signed("GET",strings.Replace(path,"/runs/","/%72uns/",1),"",stamp),signed("POST","/api/tactics/runs?",body,stamp)}{
+  w:=httptest.NewRecorder();h.ServeHTTP(w,r)
+  if w.Code!=http.StatusForbidden||w.Header().Get("Cache-Control")!="no-store"{t.Fatal("noncanonical request escaped closed gate")}
+ }
+ if calls!=4{t.Fatal("noncanonical request reached handler")}
 }
