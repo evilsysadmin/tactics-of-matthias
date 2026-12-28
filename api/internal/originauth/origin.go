@@ -22,6 +22,9 @@ import (
 const domain="shadowops:tactics:private-origin:v1"
 const header="X-ShadowOps-Tactics-Origin"
 const maxBody=4096
+// v1 + separators + canonical int64 timestamp + SHA-256 hex. Bound
+// the proof before splitting so arbitrary header input cannot grow allocations.
+const maxProof=3+20+1+64
 var secretPattern=regexp.MustCompile("^soc1_[A-Za-z0-9_-]{43}$")
 var runPath=regexp.MustCompile("^/api/tactics/runs/run-[a-f0-9]{64}/(actions|bootstrap)$")
 
@@ -53,11 +56,12 @@ func New(next http.Handler,secret string,now func()time.Time)(http.Handler,error
   }
   method:=http.MethodPost
   if strings.HasSuffix(path,"/bootstrap"){method=http.MethodGet}
-  if r.Method!=method||(method==http.MethodPost&&r.Header.Get("Content-Type")!="application/json"){
+  contentTypes:=r.Header.Values("Content-Type")
+  if r.Method!=method||(method==http.MethodPost&&(len(contentTypes)!=1||contentTypes[0]!="application/json")){
    deny(w,http.StatusForbidden);return
   }
   auth,proof:=r.Header.Values("Authorization"),r.Header.Values(header)
-  if len(auth)!=1||len(proof)!=1||!strings.HasPrefix(auth[0],"Bearer ")||len(auth[0])>8192{
+  if len(auth)!=1||len(proof)!=1||!strings.HasPrefix(auth[0],"Bearer ")||len(auth[0])>8192||len(proof[0])>maxProof{
    deny(w,http.StatusForbidden);return
   }
   token:=strings.TrimPrefix(auth[0],"Bearer ")
